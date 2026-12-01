@@ -14,6 +14,7 @@ import {
   adminDummySchema,
 } from "../validation/extraSchemas.js";
 import { sanitizePermissions } from "../utils/permissions.js";
+import { userSearchConditions } from "../utils/userSearch.js";
 import * as contestService from "../services/contest.service.js";
 import * as walletService from "../services/wallet.service.js";
 import { checkPassword, hashPassword } from "../services/auth.service.js";
@@ -26,16 +27,11 @@ import { log } from "../config/logger.js";
 
 const l = log("admin.controller");
 
-function userSearchRegex(value) {
-  const q = String(value || "").trim();
-  return q ? new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i") : null;
-}
-
-async function matchingPlayerIds(regex) {
-  if (!regex) return null;
+async function matchingPlayerIds(conditions) {
+  if (!conditions) return null;
   const users = await User.find({
     role: "player",
-    $or: [{ name: regex }, { phone: regex }],
+    $or: conditions,
   }).select("_id").lean();
   return users.map((user) => user._id);
 }
@@ -175,10 +171,8 @@ export async function listUsers(req, res) {
   // all | active | banned (blocked)
   const status = String(req.query.status || "");
   if (status === "active" || status === "banned") filter.status = status;
-  const regex = userSearchRegex(req.query.q);
-  if (regex) {
-    filter.$or = [{ name: regex }, { phone: regex }];
-  }
+  const searchConditions = userSearchConditions(req.query.q);
+  if (searchConditions) filter.$or = searchConditions;
   const [items, total] = await Promise.all([
     User.find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).select("+phone").lean(),
     User.countDocuments(filter),
@@ -265,8 +259,8 @@ export async function listKyc(req, res) {
   const filter = { role: "player" };
   if (status === "approved") filter["kyc.status"] = "verified";
   else if (status && status !== "all") filter["kyc.status"] = status;
-  const regex = userSearchRegex(req.query.q);
-  if (regex) filter.$or = [{ name: regex }, { phone: regex }];
+  const searchConditions = userSearchConditions(req.query.q);
+  if (searchConditions) filter.$or = searchConditions;
   const [items, total] = await Promise.all([
     User.find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).select("+phone").lean(),
     User.countDocuments(filter),
@@ -312,8 +306,8 @@ export async function listDeposits(req, res) {
   const filter = {};
   if (req.query.status) filter.status = req.query.status;
   if (["manual", "gateway"].includes(req.query.method)) filter.method = req.query.method;
-  const regex = userSearchRegex(req.query.q);
-  if (regex) filter.userId = { $in: await matchingPlayerIds(regex) };
+  const searchConditions = userSearchConditions(req.query.q);
+  if (searchConditions) filter.userId = { $in: await matchingPlayerIds(searchConditions) };
   const [items, total] = await Promise.all([
     DepositRequest.find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit)
       .populate("userId", "name phone").lean(),
@@ -390,8 +384,8 @@ export async function reviewDeposit(req, res) {
 export async function listWithdrawals(req, res) {
   const { page, limit } = validate(paginationSchema, req.query);
   const filter = req.query.status ? { status: req.query.status } : {};
-  const regex = userSearchRegex(req.query.q);
-  if (regex) filter.userId = { $in: await matchingPlayerIds(regex) };
+  const searchConditions = userSearchConditions(req.query.q);
+  if (searchConditions) filter.userId = { $in: await matchingPlayerIds(searchConditions) };
   const [items, total] = await Promise.all([
     WithdrawalRequest.find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit)
       .populate("userId", "name phone").lean(),
@@ -479,8 +473,8 @@ export async function listContests(req, res) {
   }
   if (CONTEST_GROUPS[group]) filter.status = { $in: CONTEST_GROUPS[group] };
   else if (req.query.status) filter.status = req.query.status;
-  const regex = userSearchRegex(req.query.q);
-  if (regex) filter["players.userId"] = { $in: await matchingPlayerIds(regex) };
+  const searchConditions = userSearchConditions(req.query.q);
+  if (searchConditions) filter["players.userId"] = { $in: await matchingPlayerIds(searchConditions) };
   // dummy (social-proof) battles have their own admin screen — keep them out
   // of the real battle ledger so they can never be settled/refunded by mistake.
   filter.isDummy = { $ne: true };
@@ -774,8 +768,8 @@ export async function addPenalty(req, res) {
 /** GET /admin/settings-report — bonus + penalty history (newest first) */
 export async function settingsReport(req, res) {
   const filter = { type: "adjustment" };
-  const regex = userSearchRegex(req.query.q);
-  if (regex) filter.userId = { $in: await matchingPlayerIds(regex) };
+  const searchConditions = userSearchConditions(req.query.q);
+  if (searchConditions) filter.userId = { $in: await matchingPlayerIds(searchConditions) };
   const rows = await LedgerEntry.find(filter)
     .sort({ createdAt: -1 })
     .limit(400)
