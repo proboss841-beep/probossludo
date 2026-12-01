@@ -42,7 +42,7 @@ export default function Matches() {
 
   const contests = useQuery({
     queryKey: ["contests", page, tab, search],
-    queryFn: () => api(`/admin/contests?page=${page}&limit=${LIMIT}&group=${tab}${search ? `&q=${encodeURIComponent(search)}` : ""}`),
+    queryFn: () => api(`/admin/contests?page=${page}&limit=${LIMIT}&group=${search ? "total" : tab}${search ? `&q=${encodeURIComponent(search)}` : ""}`),
     keepPreviousData: true,
   });
 
@@ -104,10 +104,10 @@ export default function Matches() {
           <div className="flex flex-col items-end gap-2">
             <div className="flex max-w-full flex-wrap gap-1 rounded-xl border border-[#f0c2d8] bg-white p-1">
               {tabs.map((t) => (
-                <Link key={t.value} to={`/matches?tab=${t.value}`}>
+                <Link key={t.value} to={`/matches?tab=${t.value}`} onClick={() => { if (search && t.value !== "total") clearSearch(); }}>
                   <span
                     className={`block rounded-lg px-2.5 py-1.5 text-xs font-bold transition-colors ${
-                      tab === t.value
+                      (search ? t.value === "total" : tab === t.value)
                         ? "bg-gradient-to-br from-[#ec4899] to-[#db2777] text-white"
                         : "text-[#a56a83] hover:text-[#2a1520]"
                     }`}
@@ -120,6 +120,7 @@ export default function Matches() {
                 </Link>
               ))}
             </div>
+            {search && <p className="text-[11px] font-semibold text-[#a56a83]">Showing matching battles across all statuses. Clear search to filter by status.</p>}
             <form onSubmit={submitSearch} className="flex items-end gap-2">
               <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name or phone…" className="!w-56" />
               <Button type="submit">Search</Button>

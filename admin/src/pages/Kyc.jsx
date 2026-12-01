@@ -32,7 +32,7 @@ export default function Kyc() {
 
   const kyc = useQuery({
     queryKey: ["kyc", page, status, search],
-    queryFn: () => api(`/admin/kyc?page=${page}&limit=${LIMIT}&status=${status}${search ? `&q=${encodeURIComponent(search)}` : ""}`),
+    queryFn: () => api(`/admin/kyc?page=${page}&limit=${LIMIT}&status=${search ? "all" : status}${search ? `&q=${encodeURIComponent(search)}` : ""}`),
     keepPreviousData: true,
   });
 
@@ -60,10 +60,10 @@ export default function Kyc() {
           <div className="flex flex-col items-end gap-2">
             <div className="flex flex-wrap gap-1 rounded-xl border border-[#f0c2d8] bg-white p-1">
               {FILTERS.map((f) => (
-                <Link key={f.value} to={`/kyc?status=${f.value}`}>
+                <Link key={f.value} to={`/kyc?status=${f.value}`} onClick={() => { if (search && f.value !== "all") clearSearch(); }}>
                   <span
                     className={`block rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
-                      status === f.value
+                      (search ? f.value === "all" : status === f.value)
                         ? "bg-gradient-to-br from-[#ec4899] to-[#db2777] text-white"
                         : "text-[#a56a83] hover:text-[#2a1520]"
                     }`}
@@ -73,6 +73,7 @@ export default function Kyc() {
                 </Link>
               ))}
             </div>
+            {search && <p className="text-[11px] font-semibold text-[#a56a83]">Showing matching users across all KYC statuses. Clear search to filter by status.</p>}
             <form onSubmit={submitSearch} className="flex items-end gap-2">
               <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name or phone…" className="!w-56" />
               <Button type="submit">Search</Button>

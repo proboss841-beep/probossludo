@@ -35,7 +35,7 @@ export default function Deposits() {
   const deposits = useQuery({
     queryKey: ["deposits", page, status, method, search],
     queryFn: () =>
-      api(`/admin/deposits?page=${page}&limit=${LIMIT}${status ? `&status=${status}` : ""}${method ? `&method=${method}` : ""}${search ? `&q=${encodeURIComponent(search)}` : ""}`),
+      api(`/admin/deposits?page=${page}&limit=${LIMIT}${status && !search ? `&status=${status}` : ""}${method ? `&method=${method}` : ""}${search ? `&q=${encodeURIComponent(search)}` : ""}`),
     keepPreviousData: true,
   });
 
@@ -74,9 +74,9 @@ export default function Deposits() {
               {FILTERS.map((f) => (
                 <button
                   key={f.value}
-                  onClick={() => { setStatus(f.value); setPage(1); }}
+                  onClick={() => { if (search && f.value) clearSearch(); setStatus(f.value); setPage(1); }}
                   className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
-                    status === f.value
+                    (search ? !f.value : status === f.value)
                       ? "bg-gradient-to-br from-[#ec4899] to-[#db2777] text-white"
                       : "text-[#a56a83] hover:text-[#2a1520]"
                   }`}
@@ -85,6 +85,7 @@ export default function Deposits() {
                 </button>
               ))}
             </div>
+            {search && <p className="text-[11px] font-semibold text-[#a56a83]">Showing matching deposits across all statuses. Clear search to filter by status.</p>}
             <div className="flex gap-1 rounded-xl border border-[#f0c2d8] bg-white p-1">
               {METHODS.map((m) => (
                 <button
