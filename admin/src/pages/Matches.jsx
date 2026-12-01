@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api.js";
+import { useAdminUserSearch } from "../hooks/useAdminUserSearch.js";
 import { useToast } from "../components/Toast.jsx";
 import { Badge, Button, Card, Input, Modal, Money, PageHeading, Pagination, Select, Skeleton, Table } from "../components/ui.jsx";
 import AuthedImage from "../components/AuthedImage.jsx";
@@ -31,8 +32,7 @@ export default function Matches() {
   const tabs = TABS.filter((t) => !t.perm || canSee(authState().user, t.perm));
   const tab = TABS.some((t) => t.value === sp.get("tab")) ? sp.get("tab") : "running";
   const [page, setPage] = useState(1);
-  const [q, setQ] = useState("");
-  const [search, setSearch] = useState("");
+  const { q, setQ, search, submitSearch, clearSearch } = useAdminUserSearch(() => setPage(1));
   const [selectedId, setSelectedId] = useState(null);
   const [winner, setWinner] = useState("");
   const [note, setNote] = useState("");
@@ -95,12 +95,6 @@ export default function Matches() {
     setNote("");
   }
 
-  function submitSearch(e) {
-    e.preventDefault();
-    setPage(1);
-    setSearch(q.trim());
-  }
-
   return (
     <div>
       <PageHeading
@@ -130,7 +124,7 @@ export default function Matches() {
               <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name or phone…" className="!w-56" />
               <Button type="submit">Search</Button>
               {search && (
-                <Button type="button" variant="subtle" onClick={() => { setQ(""); setSearch(""); setPage(1); }}>
+                <Button type="button" variant="subtle" onClick={clearSearch}>
                   Clear
                 </Button>
               )}

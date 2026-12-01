@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api.js";
+import { useAdminUserSearch } from "../hooks/useAdminUserSearch.js";
 import { formatPaise } from "../lib/money.js";
 import { useToast } from "../components/Toast.jsx";
 import { Badge, Button, Card, Input, Modal, PageHeading, Pagination, Skeleton, Table } from "../components/ui.jsx";
@@ -21,8 +22,7 @@ export default function Users() {
   const [sp] = useSearchParams();
   const filter = sp.get("filter") || "all";
   const [page, setPage] = useState(1);
-  const [q, setQ] = useState("");
-  const [search, setSearch] = useState("");
+  const { q, setQ, search, submitSearch, clearSearch } = useAdminUserSearch(() => setPage(1));
   const [target, setTarget] = useState(null); // user pending moderation
   const [reason, setReason] = useState("");
   const [viewId, setViewId] = useState(null); // user opened in the details modal
@@ -59,12 +59,6 @@ export default function Users() {
 
   const items = users.data?.items || [];
 
-  function submitSearch(e) {
-    e.preventDefault();
-    setPage(1);
-    setSearch(q.trim());
-  }
-
   return (
     <div>
       <PageHeading
@@ -80,7 +74,7 @@ export default function Users() {
             />
             <Button type="submit">Search</Button>
             {search && (
-              <Button type="button" variant="subtle" onClick={() => { setQ(""); setSearch(""); setPage(1); }}>
+              <Button type="button" variant="subtle" onClick={clearSearch}>
                 Clear
               </Button>
             )}

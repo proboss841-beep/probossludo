@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api.js";
+import { useAdminUserSearch } from "../hooks/useAdminUserSearch.js";
 import { rupeesToPaise } from "../lib/money.js";
 import { formatPaise } from "../lib/money.js";
 import { useToast } from "../components/Toast.jsx";
@@ -301,8 +302,7 @@ function AdjustForm({ kind, toast, qc }) {
 }
 
 function AdjustReport({ kind }) {
-  const [q, setQ] = useState("");
-  const [search, setSearch] = useState("");
+  const { q, setQ, search, submitSearch, clearSearch } = useAdminUserSearch();
   const report = useQuery({
     queryKey: ["settings-report", search],
     queryFn: () => api(`/admin/settings-report${search ? `?q=${encodeURIComponent(search)}` : ""}`),
@@ -310,18 +310,13 @@ function AdjustReport({ kind }) {
 
   const rows = report.data?.[kind] || [];
 
-  function submitSearch(e) {
-    e.preventDefault();
-    setSearch(q.trim());
-  }
-
   return (
     <Card>
       <form onSubmit={submitSearch} className="mb-4 flex items-end gap-2">
         <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name or phone…" className="!w-56" />
         <Button type="submit">Search</Button>
         {search && (
-          <Button type="button" variant="subtle" onClick={() => { setQ(""); setSearch(""); }}>
+          <Button type="button" variant="subtle" onClick={clearSearch}>
             Clear
           </Button>
         )}

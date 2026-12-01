@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api.js";
+import { useAdminUserSearch } from "../hooks/useAdminUserSearch.js";
 import { formatPaise } from "../lib/money.js";
 import { useToast } from "../components/Toast.jsx";
 import { Badge, Button, Card, Input, Modal, PageHeading, Pagination, Skeleton, Table } from "../components/ui.jsx";
@@ -19,8 +20,7 @@ export default function Withdrawals() {
   const { toast } = useToast();
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState("requested");
-  const [q, setQ] = useState("");
-  const [search, setSearch] = useState("");
+  const { q, setQ, search, submitSearch, clearSearch } = useAdminUserSearch(() => setPage(1));
   const [review, setReview] = useState(null); // { row, action }
   const [note, setNote] = useState("");
 
@@ -45,12 +45,6 @@ export default function Withdrawals() {
 
   const items = withdrawals.data?.items || [];
   const needsRef = review?.action === "approve";
-
-  function submitSearch(e) {
-    e.preventDefault();
-    setPage(1);
-    setSearch(q.trim());
-  }
 
   return (
     <div>
@@ -78,7 +72,7 @@ export default function Withdrawals() {
               <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name or phone…" className="!w-56" />
               <Button type="submit">Search</Button>
               {search && (
-                <Button type="button" variant="subtle" onClick={() => { setQ(""); setSearch(""); setPage(1); }}>
+                <Button type="button" variant="subtle" onClick={clearSearch}>
                   Clear
                 </Button>
               )}
