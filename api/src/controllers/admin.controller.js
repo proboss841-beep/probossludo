@@ -475,8 +475,7 @@ export async function listContests(req, res) {
   else if (req.query.status) filter.status = req.query.status;
   const searchConditions = userSearchConditions(req.query.q);
   if (searchConditions) filter["players.userId"] = { $in: await matchingPlayerIds(searchConditions) };
-  // dummy (social-proof) battles have their own admin screen — keep them out
-  // of the real battle ledger so they can never be settled/refunded by mistake.
+  // Demo battles have their own admin screen and stay out of real match totals.
   filter.isDummy = { $ne: true };
 
   const [items, total, countsAgg] = await Promise.all([
@@ -592,10 +591,9 @@ export async function forceExpire(req, res) {
   res.json({ id: contest._id, status: contest.status });
 }
 
-/* --------------------------- dummy battles --------------------------- */
+/* ---------------------------- demo battles --------------------------- */
 
-/** GET /admin/dummy-contests — social-proof battles shown in the open lobby
- * (kind "open") or the running list (kind "running"), never playable. */
+/** GET /admin/dummy-contests — labeled demo battles shown in the player lobby. */
 export async function listDummy(_req, res) {
   const items = await contestService.listDummyContests();
   res.json({
@@ -609,7 +607,7 @@ export async function listDummy(_req, res) {
   });
 }
 
-/** POST /admin/dummy-contests — add a dummy battle (kind: open | running) */
+/** POST /admin/dummy-contests — add a demo battle (kind: open | running) */
 export async function createDummy(req, res) {
   const data = validate(adminDummySchema, req.body);
   const contest = await contestService.createDummyContest({

@@ -139,7 +139,7 @@ export default function Battle() {
       } else if (err?.message?.includes("insufficient") || err?.message?.includes("balance")) {
         toast.error("Insufficient wallet balance for this amount");
       } else if (/no longer available|not available/i.test(String(err?.message || ""))) {
-        // a dummy/social-proof battle was clicked — it disappears for good; refresh right away
+        // A demo battle was removed before this request completed; refresh the list.
         qc.invalidateQueries({ queryKey: ["contests", "open"] });
         qc.invalidateQueries({ queryKey: ["contests", "running"] });
         toast.info("This battle is no longer available");
@@ -304,6 +304,11 @@ export default function Battle() {
             <PlayerHead player={c.players?.find((p) => p.seat === 1)} />
             <div className="flex flex-col items-center gap-1.5 pt-4">
               <span className="text-xs font-black tracking-[0.3em] text-white/40">VS</span>
+              {c.isDummy && (
+                <span className="rounded-full border border-amber-300/70 bg-amber-950/70 px-2 py-1 text-[9px] font-black text-amber-200">
+                  DEMO
+                </span>
+              )}
               <StatusBadge status={c.status} />
             </div>
             <PlayerHead player={c.players?.find((p) => p.seat === 2)} />
@@ -334,8 +339,12 @@ export default function Battle() {
 
         {/* Open State (Searching Opponent - Wallet Not Deducted Yet) */}
         {c.status === "open" && (
-          <Panel title={inBattle ? "Searching Opponent..." : "Open Battle"}>
-            {inBattle ? (
+          <Panel title={c.isDummy ? "Demo Battle" : inBattle ? "Searching Opponent..." : "Open Battle"}>
+            {c.isDummy ? (
+              <p className="rounded-xl bg-amber-50 px-3 py-2.5 text-xs font-bold text-amber-700">
+                This is a demo battle and cannot be joined.
+              </p>
+            ) : inBattle ? (
               <div className="space-y-3">
                 <p className="rounded-xl bg-indigo-50 px-3 py-2.5 text-xs font-bold text-indigo-700">
                   Waiting for an opponent to join. No amount is deducted from your wallet yet.

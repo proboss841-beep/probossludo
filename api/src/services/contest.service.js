@@ -11,6 +11,7 @@ import {
 import * as walletService from "./wallet.service.js";
 import { emitContestUpdate, emitWalletUpdate } from "../realtime/io.js";
 import { log } from "../config/logger.js";
+import { createRotatedDemoBattle } from "../utils/demoBattle.js";
 
 const l = log("contest");
 
@@ -147,8 +148,7 @@ export async function createContest({ userId, stakePaise, ip }) {
   );
 }
 
-/** Admin-created dummy battle — shown in the open lobby (kind open) or the
- * running list (kind running, two fake players), never playable. */
+/** Admin-created demo battle — shown with a DEMO label and never playable. */
 export async function createDummyContest({ stakePaise, name, mobile, kind = "open", opponentName }) {
   if (!isValidStake(stakePaise)) throw new BadRequestError("Unknown amount");
   const running = kind === "running";
@@ -175,6 +175,34 @@ export async function createDummyContest({ stakePaise, name, mobile, kind = "ope
   return contest;
 }
 
+export async function rotateDummyRunningContests() {
+  const runningDummies = await Contest.find({
+    isDummy: true,
+    status: CONTEST_STATES.RUNNING,
+  }).select("stake dummyName dummyOpponentName").lean();
+
+  let rotated = 0;
+  for (const current of runningDummies) {
+    const next = createRotatedDemoBattle(current);
+    const result = await Contest.updateOne(
+      { _id: current._id, isDummy: true, status: CONTEST_STATES.RUNNING },
+      { $set: { stake: next.stakePaise, dummyName: next.name, dummyOpponentName: next.opponentName } }
+    );
+    if (!result.modifiedCount) continue;
+
+    rotated += 1;
+    emitContestUpdate({
+      _id: current._id,
+      status: CONTEST_STATES.RUNNING,
+      stake: next.stakePaise,
+      winnerUserId: null,
+    });
+  }
+
+  if (rotated) l.info({ rotated }, "running demo battles rotated");
+  return rotated;
+}
+
 export async function listDummyContests() {
   return Contest.find({ isDummy: true }).sort({ createdAt: -1 }).lean();
 }
@@ -182,7 +210,7 @@ export async function listDummyContests() {
 export async function deleteDummyContest(id) {
   const res = await Contest.deleteOne({ _id: id, isDummy: true });
   await invalidateOpenList();
-  if (!res.deletedCount) throw new NotFoundError("Dummy battle not found");
+  if (!res.deletedCount) throw new NotFoundError("Demo battle not found");
   return true;
 }
 
@@ -193,18 +221,8 @@ export async function joinContest({ userId, contestId, ip }) {
     throw new ConflictError("You have an active battle. Submit its result before joining a new one");
   }
 
-  // a dummy (social-proof) battle is never playable. It only disappears for a
-  // player who can actually afford it — so clicking it looks "taken". A player
-  // without enough balance is told they have insufficient funds instead, and
-  // the dummy battle is left in place.
-  const dummy = await Contest.findOne({ _id: contestId, isDummy: true }).select("stake").lean();
-  if (dummy) {
-    await walletService.assertAvailable(userId, dummy.stake); // throws ForbiddenError (insufficient balance)
-    await Contest.deleteOne({ _id: dummy._id });
-    await invalidateOpenList();
-    emitContestUpdate({ _id: dummy._id, status: CONTEST_STATES.CANCELLED, stake: dummy.stake, winnerUserId: null });
-    throw new ConflictError("This battle is no longer available");
-  }
+  const isDemo = await Contest.exists({ _id: contestId, isDummy: true });
+  if (isDemo) throw new BadRequestError("Demo battles cannot be joined");
 
   return withLock(`contest:${contestId}`, () =>
     withTransaction(async (session) => {
@@ -318,7 +336,7 @@ export async function submitRoomCode({ userId, contestId, roomCode }) {
         if (!contest) throw new NotFoundError("Battle not found");
         if (!contest.isParticipant(userId)) throw new ForbiddenError("Not your battle");
         if (contest.status !== CONTEST_STATES.RUNNING) throw new ConflictError("Battle is not running");
-        if (contest.isDummy) throw new BadRequestError("Dummy battles are not playable");
+        if (contest.isDummy) throw new BadRequestError("Demo battles are not playable");
 
         contest.set("roomCode", roomCode.trim());
         contest.set("roomCodeUp", roomCode.trim().toUpperCase());
@@ -400,7 +418,7 @@ export async function submitResult({ userId, contestId, outcome, screenshotKeys 
 export async function settleContest({ contestId, winnerUserId, settledBy, session }) {
   const contest = await Contest.findOne({ _id: contestId }).session(session);
   if (!contest) throw new NotFoundError("Battle not found");
-  if (contest.isDummy) throw new BadRequestError("Dummy battles cannot be settled");
+  if (contest.isDummy) throw new BadRequestError("Demo battles cannot be settled");
   if (contest.settlement?.settledAt) return { contest, alreadySettled: true };
 
   const winner = contest.players.find((p) => p.userId.toString() === winnerUserId.toString());
@@ -581,7 +599,7 @@ export async function expireContestById(contestId, actor = "admin") {
     withTransaction(async (session) => {
       const contest = await Contest.findOne({ _id: contestId }).session(session);
       if (!contest) throw new NotFoundError("Battle not found");
-      if (contest.isDummy) throw new BadRequestError("Dummy battles cannot be expired");
+      if (contest.isDummy) throw new BadRequestError("Demo battles cannot be expired");
       if (contest.status !== CONTEST_STATES.OPEN) {
         throw new ConflictError(`Only open battles can be expired (this one is "${contest.status}")`);
       }
@@ -606,7 +624,7 @@ export async function refundContestById(contestId, actor = "admin") {
     withTransaction(async (session) => {
       const fresh = await Contest.findOne({ _id: contestId }).session(session);
       if (!fresh) throw new NotFoundError("Battle not found");
-      if (fresh.isDummy) throw new BadRequestError("Dummy battles cannot be refunded");
+      if (fresh.isDummy) throw new BadRequestError("Demo battles cannot be refunded");
       if (fresh.settlement?.settledAt) throw new ConflictError("Battle is already settled");
       if (TERMINAL_STATES.includes(fresh.status)) throw new ConflictError(`Battle is already ${fresh.status}`);
       const result = await refundAllContest({ contestId, settledBy: actor, session });
@@ -731,9 +749,8 @@ export async function listRunningContests({ page, limit }) {
     CONTEST_STATES.RESULT_SUBMITTED,
     CONTEST_STATES.CANCEL_REQUESTED,
   ];
-  // NOTE: dummy (admin social-proof) running battles ARE included here — they
-  // carry status `running` and two fake players, and show up in the lobby's
-  // Running Battles section exactly like real matches.
+  // Running demo battles share this feed with real matches and are marked in
+  // the public DTO so the UI can label them clearly.
   const filter = { status: { $in: runningStatuses } };
   const [items, total] = await Promise.all([
     Contest.find(filter).sort({ createdAt: -1 }).populate("players.userId", "name")

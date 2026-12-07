@@ -101,7 +101,7 @@ export const adminSettingsSchema = z.object({
   withdrawalNote: z.string().trim().max(300).optional(),
 });
 
-/** admin dummy (social-proof) battle — open lobby or running list */
+/** Admin demo battle — open lobby or running list, clearly marked as simulated. */
 export const adminDummySchema = z.object({
   stake: stakeSchema,
   name: z.string().trim().min(2, "Enter a name").max(40).optional(),

@@ -6,15 +6,13 @@ import { useToast } from "../components/Toast.jsx";
 import { Button, Card, Input, Money, PageHeading, Skeleton, Table } from "../components/ui.jsx";
 
 const KINDS = [
-  { value: "open", label: "Open Battles", hint: "Shown in the player lobby's Open Battles section — disappears when a real player tries to join." },
-  { value: "running", label: "Running Battles", hint: "Shown in the Running Battles section as a live match — has two fake players, not clickable." },
+  { value: "open", label: "Open Demo Battles", hint: "Clearly labeled DEMO in the player lobby; not joinable." },
+  { value: "running", label: "Running Demo Battles", hint: "Clearly labeled DEMO in the running list; names and amount change automatically every 20 minutes." },
 ];
 
 /**
- * Dummy battles — admin "social proof" tables. Open dummies sit in the player
- * lobby's Open Battles list (a real player clicking one removes it); running
- * dummies sit in the Running Battles list as live matches. None are ever
- * actually playable.
+ * Demo battles — clearly labeled simulations, never playable or included in
+ * real match totals. Running demos rotate names and amounts every 20 minutes.
  */
 export default function DummyBattles() {
   const qc = useQueryClient();
@@ -45,7 +43,7 @@ export default function DummyBattles() {
         },
       }),
     onSuccess: () => {
-      toast.success(kind === "running" ? "Dummy running battle added" : "Dummy open battle added");
+      toast.success(kind === "running" ? "Running demo battle added" : "Open demo battle added");
       setStake(""); setName(""); setMobile(""); setOpponentName("");
       invalidate();
     },
@@ -54,7 +52,7 @@ export default function DummyBattles() {
 
   const remove = useMutation({
     mutationFn: (id) => api(`/admin/dummy-contests/${id}`, { method: "DELETE" }),
-    onSuccess: () => { toast.success("Dummy battle removed"); invalidate(); },
+    onSuccess: () => { toast.success("Demo battle removed"); invalidate(); },
     onError: (err) => toast.error(err.message),
   });
 
@@ -79,14 +77,14 @@ export default function DummyBattles() {
   return (
     <div className="space-y-4">
       <PageHeading
-        title="Dummy battles"
-        subtitle={`${openCount} open · ${runningCount} running — social-proof tables`}
+        title="Demo battles"
+        subtitle={`${openCount} open · ${runningCount} running — running demos rotate every 20 minutes`}
       />
 
       <Card>
-        <p className="mb-3 text-xs font-bold uppercase tracking-wide text-[#7a3d58]">Create a dummy battle</p>
+        <p className="mb-3 text-xs font-bold uppercase tracking-wide text-[#7a3d58]">Create a demo battle</p>
 
-        {/* where the dummy shows up */}
+        {/* where the demo shows up */}
         <div className="mb-4 grid gap-2 sm:grid-cols-2">
           {KINDS.map((k) => (
             <button
@@ -121,8 +119,8 @@ export default function DummyBattles() {
         </div>
         <p className="mt-2 text-[11px] text-[#a56a83]">
           {kind === "open"
-            ? "Appears instantly in the player lobby's Open Battles section and vanishes if a real player tries to join it."
-            : "Appears instantly in the Running Battles section as a live match. Players can see it but not open or join it."}
+            ? "Appears in the player lobby with a DEMO label and cannot be joined."
+            : "Appears in the Running Battles section with a DEMO label. Its names and amount rotate every 20 minutes."}
         </p>
       </Card>
 
@@ -147,7 +145,7 @@ export default function DummyBattles() {
               { key: "_actions", label: "", render: (r) => <Button variant="danger" disabled={remove.isPending} onClick={() => remove.mutate(r.id)}>Remove</Button> },
             ]}
             data={items}
-            empty="No dummy battles — add one above"
+            empty="No demo battles — add one above"
           />
         )}
       </Card>

@@ -223,7 +223,7 @@ export default function Play() {
       } else if (/insufficient|balance|fund/i.test(msg)) {
         toast.error("Insufficient balance for this battle");
       } else if (/no longer available|not available/i.test(msg)) {
-        // a dummy/social-proof battle was clicked — it disappears for good; refresh right away
+        // A listed battle disappeared before this request completed; refresh the list.
         qc.invalidateQueries({ queryKey: ["contests"] });
         toast.info("This battle is no longer available");
       } else if (msg) {
@@ -280,6 +280,10 @@ export default function Play() {
   }
 
   function getOpenAction(c) {
+    if (c.isDummy) {
+      return <span className="rounded-full border border-amber-300/70 bg-amber-950/70 px-2 py-1 text-[9px] font-black text-amber-200">DEMO</span>;
+    }
+
     const isBusy = busyBattleAction?.id === c.id;
     if (c.status === "join_requested") {
       if (creatorOf(c)?.isYou) {
@@ -447,11 +451,10 @@ export default function Play() {
             <MatchCard
               key={c.id}
               battle={c}
-              onClick={() => {
+              onClick={isMine(c) && !c.isDummy ? () => {
                 // everyone can SEE all running battles, but only a participant can open one
-                if (!isMine(c)) return;
                 navigate(`/battle/${c.id}`);
-              }}
+              } : undefined}
             />
           ))}
         </div>
@@ -475,6 +478,11 @@ function OpenCard({ battle, action, onCancel, cancelDisabled }) {
         </svg>
       </div>
       <div className="col-start-2 row-start-1 flex min-w-0 items-center gap-2 pr-5">
+        {battle.isDummy && (
+          <span className="inline-flex shrink-0 rounded-full border border-amber-300/70 bg-amber-950/70 px-2 py-1 text-[9px] font-black text-amber-200">
+            DEMO
+          </span>
+        )}
         <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-blue-500/80 bg-blue-950/70 px-2 py-1 text-[10px] font-bold text-white">
           <span className="h-2 w-2 rounded-full bg-sky-300 shadow-[0_0_8px_rgba(125,211,252,.9)]" />
           {battle.status === "join_requested" ? "Request" : "Live"}
@@ -537,7 +545,14 @@ function RunningBattleCard({ battle, playerNames, onClick, statusLabel, pending 
       } ${pending ? "border-orange-300/70" : "border-violet-500/50"}`}
     >
       <div className="flex min-h-[2rem] min-w-0 items-center justify-between gap-2.5 border-b border-white/10 px-2 pb-2">
-        <span className="shrink-0 text-xs font-bold text-white sm:text-sm">Playing For</span>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <span className="text-xs font-bold text-white sm:text-sm">Playing For</span>
+          {battle.isDummy && (
+            <span className="rounded-full border border-amber-300/70 bg-amber-950/70 px-2 py-1 text-[9px] font-black text-amber-200">
+              DEMO
+            </span>
+          )}
+        </div>
         
         <div className="flex min-w-0 items-center justify-center gap-1.5 rounded-full border border-violet-400/30 bg-gradient-to-b from-[#291566] to-[#170b43] px-3 py-1 shadow-[inset_0_1px_6px_rgba(167,139,250,.15)] mx-auto">
           <span className="max-w-[25vw] truncate text-xs font-black text-white sm:max-w-32">{creatorName}</span>

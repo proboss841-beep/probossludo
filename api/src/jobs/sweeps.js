@@ -2,7 +2,11 @@ import { Queue, Worker } from "bullmq";
 import Redis from "ioredis";
 import { env } from "../config/env.js";
 import { log } from "../config/logger.js";
-import { expireStaleOpenContests, expireStaleConflicts } from "../services/contest.service.js";
+import {
+  expireStaleOpenContests,
+  expireStaleConflicts,
+  rotateDummyRunningContests,
+} from "../services/contest.service.js";
 import { verifyPendingGatewayDeposits } from "../services/deposit.service.js";
 
 const l = log("sweeps");
@@ -39,6 +43,11 @@ export async function startSweeps() {
     { every: 60_000 },
     { name: "deposit-gateway", data: {}, opts: { removeOnComplete: { count: 50 } } }
   );
+  await queue.upsertJobScheduler(
+    "rotate-demo-running-battles",
+    { every: 20 * 60_000 },
+    { name: "rotate-demo-running-battles", data: {}, opts: { removeOnComplete: { count: 50 } } }
+  );
 
   worker = new Worker(
     QUEUE_NAME,
@@ -46,13 +55,14 @@ export async function startSweeps() {
       if (job.name === "expire-open") return { expired: await expireStaleOpenContests() };
       if (job.name === "sla-conflicts") return { refunded: await expireStaleConflicts() };
       if (job.name === "deposit-gateway") return verifyPendingGatewayDeposits();
+      if (job.name === "rotate-demo-running-battles") return { rotated: await rotateDummyRunningContests() };
       return null;
     },
     { connection, concurrency: 1 }
   );
   worker.on("failed", (job, err) => l.error({ job: job?.name, err: err.message }, "sweep job failed"));
 
-  l.info("sweeps started (expire every 30s, conflict-SLA every 60s, gateway deposits every 60s)");
+  l.info("sweeps started (expire every 30s, conflict-SLA every 60s, gateway deposits every 60s, demo battles every 20m)");
   return { queue, worker };
 }
 

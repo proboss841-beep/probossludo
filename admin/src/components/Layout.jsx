@@ -67,7 +67,7 @@ const NAV = [
     ],
   },
   {
-    label: "Dummy Battles", icon: "matches", to: "/dummy-battles", perm: "matches",
+    label: "Demo Battles", icon: "matches", to: "/dummy-battles", perm: "matches",
   },
   {
     label: "Users", icon: "users", to: "/users", perm: "user",
