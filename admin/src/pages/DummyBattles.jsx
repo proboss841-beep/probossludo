@@ -6,8 +6,8 @@ import { useToast } from "../components/Toast.jsx";
 import { Button, Card, Input, Money, PageHeading, Skeleton, Table } from "../components/ui.jsx";
 
 const KINDS = [
-  { value: "open", label: "Open Demo Battles", hint: "Clearly labeled DEMO in the player lobby; not joinable." },
-  { value: "running", label: "Running Demo Battles", hint: "Clearly labeled DEMO in the running list; names and amount change automatically every 20 minutes." },
+  { value: "open", label: "Open Demo Battles", hint: "Admin-only preview; hidden from the public lobby and not joinable." },
+  { value: "running", label: "Running Demo Battles", hint: "Admin-only preview; hidden from the public running list. Names and amount rotate every 20 minutes." },
 ];
 
 /**
@@ -119,8 +119,8 @@ export default function DummyBattles() {
         </div>
         <p className="mt-2 text-[11px] text-[#a56a83]">
           {kind === "open"
-            ? "Appears in the player lobby with a DEMO label and cannot be joined."
-            : "Appears in the Running Battles section with a DEMO label. Its names and amount rotate every 20 minutes."}
+            ? "Visible to admins only; it is not shown in the player lobby and cannot be joined."
+            : "Visible to admins only; it is not shown in the public running list. Its names and amount rotate every 20 minutes."}
         </p>
       </Card>
 

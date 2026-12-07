@@ -28,6 +28,7 @@ export default function Play() {
   const [actionLoading, setActionLoading] = useState(false);
   const [busyBattleAction, setBusyBattleAction] = useState(null);
   const [createError, setCreateError] = useState("");
+  const [insufficientBalance, setInsufficientBalance] = useState(null);
 
   const open = useQuery({
     queryKey: ["contests", "open"],
@@ -39,7 +40,7 @@ export default function Play() {
     queryFn: () => api("/contests/mine"),
     refetchInterval: 15_000,
   });
-  // every live battle on the platform (not just the viewer's) — /contests/running
+  // Public live player battles; admin demo records are excluded by the API.
   const running = useQuery({
     queryKey: ["contests", "running"],
     queryFn: () => api("/contests/running"),
@@ -124,7 +125,7 @@ export default function Play() {
   }, [openBattles, myBattles]);
 
   const runningBattles = useMemo(() => {
-    // every live battle (real + admin dummy running battles) from /contests/running
+    // The public running feed contains player battles only.
     const real = (running.data?.items || []).filter((c) => RUNNING_STATUSES.includes(c.status));
     real.sort((a, b) => {
       const aMine = isMine(a) ? 0 : 1;
@@ -203,16 +204,31 @@ export default function Play() {
       return;
     }
 
-    const availablePaise = Number(wallet.data?.availablePaise) || 0;
     const stakePaise = Number(battle?.stake) || 0;
-    if (stakePaise > availablePaise) {
-      const entry = formatPaise(stakePaise, { withSymbol: false });
-      toast.error(`Insufficient balance: the ${entry} entry fee is more than your ₹${formatPaise(availablePaise, { withSymbol: false })} balance.`);
+    if (!Number.isSafeInteger(stakePaise) || stakePaise <= 0) {
+      toast.error("Could not verify the battle entry amount. Please try again.");
       return;
     }
 
+    let availablePaise;
+    setActionLoading(true);
     try {
-      setActionLoading(true);
+      const walletResult = await wallet.refetch();
+      availablePaise = walletResult.data?.availablePaise;
+      if (
+        walletResult.isError ||
+        !Number.isSafeInteger(availablePaise) ||
+        availablePaise < 0
+      ) {
+        toast.error("Could not check your wallet balance. Please try again.");
+        return;
+      }
+
+      if (stakePaise > availablePaise) {
+        setInsufficientBalance({ stakePaise, availablePaise });
+        return;
+      }
+
       setBusyBattleAction({ id: battle.id, action: "join" });
       await api(`/contests/${battle.id}/join`, { method: "POST" });
       invalidate();
@@ -221,13 +237,15 @@ export default function Play() {
       if (/already|game|match/i.test(msg)) {
         toast.error("You are already in a match");
       } else if (/insufficient|balance|fund/i.test(msg)) {
-        toast.error("Insufficient balance for this battle");
+        setInsufficientBalance({ stakePaise, availablePaise: availablePaise ?? 0 });
       } else if (/no longer available|not available/i.test(msg)) {
         // A listed battle disappeared before this request completed; refresh the list.
         qc.invalidateQueries({ queryKey: ["contests"] });
         toast.info("This battle is no longer available");
       } else if (msg) {
         toast.error(msg);
+      } else {
+        toast.error("Could not join this battle. Please try again.");
       }
     } finally {
       setActionLoading(false);
@@ -280,10 +298,6 @@ export default function Play() {
   }
 
   function getOpenAction(c) {
-    if (c.isDummy) {
-      return <span className="rounded-full border border-amber-300/70 bg-amber-950/70 px-2 py-1 text-[9px] font-black text-amber-200">SIMULATED</span>;
-    }
-
     const isBusy = busyBattleAction?.id === c.id;
     if (c.status === "join_requested") {
       if (creatorOf(c)?.isYou) {
@@ -459,6 +473,44 @@ export default function Play() {
           ))}
         </div>
       </div>
+
+      {insufficientBalance && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 px-5 backdrop-blur-sm">
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="insufficient-balance-title"
+            aria-describedby="insufficient-balance-description"
+            className="w-full max-w-sm rounded-3xl border border-rose-400/40 bg-[#160522] p-6 text-center shadow-[0_22px_60px_rgba(0,0,0,.6)]"
+          >
+            <h2 id="insufficient-balance-title" className="text-xl font-black text-white">
+              Insufficient Balance
+            </h2>
+            <p id="insufficient-balance-description" className="mt-3 text-sm font-semibold leading-relaxed text-slate-300">
+              This battle needs {formatPaise(insufficientBalance.stakePaise)}. Your available balance is {formatPaise(insufficientBalance.availablePaise)}.
+            </p>
+            <div className="mt-5 flex gap-3">
+              <button
+                type="button"
+                onClick={() => setInsufficientBalance(null)}
+                className="flex-1 rounded-full border border-white/20 px-4 py-3 text-sm font-bold text-white"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setInsufficientBalance(null);
+                  navigate("/wallet");
+                }}
+                className="flex-1 rounded-full bg-[#55baff] px-4 py-3 text-sm font-black text-[#1a082a]"
+              >
+                Add Funds
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
     </div>
   );
 }
@@ -478,11 +530,6 @@ function OpenCard({ battle, action, onCancel, cancelDisabled }) {
         </svg>
       </div>
       <div className="col-start-2 row-start-1 flex min-w-0 items-center gap-2 pr-5">
-        {battle.isDummy && (
-          <span className="inline-flex shrink-0 rounded-full border border-amber-300/70 bg-amber-950/70 px-2 py-1 text-[9px] font-black text-amber-200">
-            SIMULATED
-          </span>
-        )}
         <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-blue-500/80 bg-blue-950/70 px-2 py-1 text-[10px] font-bold text-white">
           <span className="h-2 w-2 rounded-full bg-sky-300 shadow-[0_0_8px_rgba(125,211,252,.9)]" />
           {battle.status === "join_requested" ? "Request" : "Live"}
@@ -547,11 +594,6 @@ function RunningBattleCard({ battle, playerNames, onClick, statusLabel, pending 
       <div className="flex min-h-[2rem] min-w-0 items-center justify-between gap-2.5 border-b border-white/10 px-2 pb-2">
         <div className="flex shrink-0 items-center gap-1.5">
           <span className="text-xs font-bold text-white sm:text-sm">Playing For</span>
-          {battle.isDummy && (
-            <span className="rounded-full border border-amber-300/70 bg-amber-950/70 px-2 py-1 text-[9px] font-black text-amber-200">
-              SIMULATED
-            </span>
-          )}
         </div>
         
         <div className="flex min-w-0 items-center justify-center gap-1.5 rounded-full border border-violet-400/30 bg-gradient-to-b from-[#291566] to-[#170b43] px-3 py-1 shadow-[inset_0_1px_6px_rgba(167,139,250,.15)] mx-auto">

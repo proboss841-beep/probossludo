@@ -58,7 +58,7 @@ export async function listOpen(req, res) {
   res.json({ items: items.map((c) => contestDto(c, { userId: req.user.id })), total, page, limit });
 }
 
-/** GET /contests/running — every live battle on the platform, visible to ALL users.
+/** GET /contests/running — live player battles visible to all users; admin demos are excluded.
  * Non-participants get the DTO without room codes / result reports (the
  * participant gate inside contestDto keeps room codes private). */
 export async function listRunning(req, res) {

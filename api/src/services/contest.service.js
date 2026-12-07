@@ -712,7 +712,11 @@ export async function listOpenContests({ page, limit }) {
     const pageDocs = cached.items.slice(skip, skip + limit);
     items = pageDocs.map((doc) => Contest.hydrate(doc));
   } else {
-    const filter = { status: CONTEST_STATES.OPEN, expiresAt: { $gt: new Date() } };
+    const filter = {
+      status: CONTEST_STATES.OPEN,
+      expiresAt: { $gt: new Date() },
+      isDummy: { $ne: true },
+    };
     total = await Contest.countDocuments(filter);
     const all = await Contest.find(filter).sort({ createdAt: -1 }).lean();
     if (all.length) await writeOpenListCache(all, total);
@@ -749,9 +753,8 @@ export async function listRunningContests({ page, limit }) {
     CONTEST_STATES.RESULT_SUBMITTED,
     CONTEST_STATES.CANCEL_REQUESTED,
   ];
-  // Running demo battles share this feed with real matches and are marked in
-  // the public DTO so the UI can label them clearly.
-  const filter = { status: { $in: runningStatuses } };
+  // Admin-created demo battles are excluded from the public running feed.
+  const filter = { status: { $in: runningStatuses }, isDummy: { $ne: true } };
   const [items, total] = await Promise.all([
     Contest.find(filter).sort({ createdAt: -1 }).populate("players.userId", "name")
       .skip((page - 1) * limit).limit(limit),
