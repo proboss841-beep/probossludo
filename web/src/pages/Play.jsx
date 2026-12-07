@@ -18,6 +18,8 @@ const RUNNING_STATUSES = ["running", "room_submitted", "result_submitted", "canc
 const creatorOf = (c) => c?.players?.find((p) => p.seat === 1) || null;
 const opponentOf = (c) => c?.players?.find((p) => p.seat === 2) || null;
 const isMine = (c) => Boolean(c?.players?.some((p) => p.isYou));
+const insufficientBalanceMessage = (stakePaise, availablePaise) =>
+  `Insufficient balance: the ${formatPaise(stakePaise, { withSymbol: false })} entry fee is more than your ₹${formatPaise(availablePaise, { withSymbol: false })} balance.`;
 
 export default function Play() {
   const toast = useToast();
@@ -27,8 +29,6 @@ export default function Play() {
   const [betAmount, setBetAmount] = useState("");
   const [actionLoading, setActionLoading] = useState(false);
   const [busyBattleAction, setBusyBattleAction] = useState(null);
-  const [createError, setCreateError] = useState("");
-  const [insufficientBalance, setInsufficientBalance] = useState(null);
 
   const open = useQuery({
     queryKey: ["contests", "open"],
@@ -145,22 +145,21 @@ export default function Play() {
   function validateAmount() {
     const amt = Number(betAmount);
     if (!amt || amt < MIN_AMOUNT || amt > MAX_AMOUNT || amt % AMOUNT_STEP !== 0) {
-      setCreateError(`Enter an amount between ₹${MIN_AMOUNT} and ₹${MAX_AMOUNT.toLocaleString("en-IN")} in multiples of ₹${AMOUNT_STEP}.`);
+      toast.error(`Enter an amount between ₹${MIN_AMOUNT} and ₹${MAX_AMOUNT.toLocaleString("en-IN")} in multiples of ₹${AMOUNT_STEP}.`);
       return false;
     }
     return true;
   }
 
   async function handleCreate() {
-    setCreateError("");
     if (myActiveBattle) {
-      setCreateError("You are already in a match.");
+      toast.error("You are already in a match.");
       return;
     }
     if (!validateAmount()) return;
 
     if (mySearchingBattles.length >= MAX_SEARCHING_BATTLES) {
-      setCreateError("You can keep only 2 open battles. Cancel one first.");
+      toast.error("You can keep only 2 open battles. Cancel one first.");
       return;
     }
 
@@ -171,27 +170,36 @@ export default function Play() {
       return;
     }
 
-    const availablePaise = Number(wallet.data?.availablePaise) || 0;
-    if (stake > availablePaise) {
-      const msg = `Insufficient balance: ₹${amt} entry fee is more than your ₹${formatPaise(availablePaise, { withSymbol: false })} balance.`;
-      toast.error(msg);
-      setCreateError(msg);
-      return;
-    }
-
+    let availablePaise;
+    setActionLoading(true);
     try {
-      setActionLoading(true);
+      const walletResult = await wallet.refetch();
+      availablePaise = walletResult.data?.availablePaise;
+      if (
+        walletResult.isError ||
+        !Number.isSafeInteger(availablePaise) ||
+        availablePaise < 0
+      ) {
+        toast.error("Could not check your wallet balance. Please try again.");
+        return;
+      }
+
+      if (stake > availablePaise) {
+        toast.error(insufficientBalanceMessage(stake, availablePaise));
+        return;
+      }
+
       await api("/contests", { method: "POST", body: { stake } });
       setBetAmount("");
       invalidate();
     } catch (err) {
       const msg = String(err?.message || "");
       if (/already|game|match/i.test(msg)) {
-        setCreateError("You are already in a match.");
+        toast.error("You are already in a match.");
       } else if (/insufficient|balance|fund/i.test(msg)) {
-        setCreateError(`Insufficient available wallet balance for ₹${amt}. Add funds or choose a lower amount.`);
+        toast.error(insufficientBalanceMessage(stake, availablePaise ?? 0));
       } else {
-        setCreateError(msg || "Could not create battle.");
+        toast.error(msg || "Could not create battle.");
       }
     } finally {
       setActionLoading(false);
@@ -225,7 +233,7 @@ export default function Play() {
       }
 
       if (stakePaise > availablePaise) {
-        setInsufficientBalance({ stakePaise, availablePaise });
+        toast.error(insufficientBalanceMessage(stakePaise, availablePaise));
         return;
       }
 
@@ -237,7 +245,7 @@ export default function Play() {
       if (/already|game|match/i.test(msg)) {
         toast.error("You are already in a match");
       } else if (/insufficient|balance|fund/i.test(msg)) {
-        setInsufficientBalance({ stakePaise, availablePaise: availablePaise ?? 0 });
+        toast.error(insufficientBalanceMessage(stakePaise, availablePaise ?? 0));
       } else if (/no longer available|not available/i.test(msg)) {
         // A listed battle disappeared before this request completed; refresh the list.
         qc.invalidateQueries({ queryKey: ["contests"] });
@@ -400,7 +408,6 @@ export default function Play() {
             step={AMOUNT_STEP}
             onChange={(e) => {
               setBetAmount(e.target.value);
-              setCreateError("");
             }}
           />
 
@@ -413,8 +420,6 @@ export default function Play() {
             {actionLoading ? "…" : "Set"}
           </button>
         </div>
-
-        {createError && <p role="alert" className="px-3 pt-2 text-xs font-bold text-rose-600">{createError}</p>}
 
         <div className="flex items-center justify-end px-3 pb-1 pt-2">
           <span className="text-[11px] font-semibold text-slate-500">Min ₹50- Max ₹ 1 Lakh</span>
@@ -474,43 +479,6 @@ export default function Play() {
         </div>
       </div>
 
-      {insufficientBalance && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 px-5 backdrop-blur-sm">
-          <section
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="insufficient-balance-title"
-            aria-describedby="insufficient-balance-description"
-            className="w-full max-w-sm rounded-3xl border border-rose-400/40 bg-[#160522] p-6 text-center shadow-[0_22px_60px_rgba(0,0,0,.6)]"
-          >
-            <h2 id="insufficient-balance-title" className="text-xl font-black text-white">
-              Insufficient Balance
-            </h2>
-            <p id="insufficient-balance-description" className="mt-3 text-sm font-semibold leading-relaxed text-slate-300">
-              This battle needs {formatPaise(insufficientBalance.stakePaise)}. Your available balance is {formatPaise(insufficientBalance.availablePaise)}.
-            </p>
-            <div className="mt-5 flex gap-3">
-              <button
-                type="button"
-                onClick={() => setInsufficientBalance(null)}
-                className="flex-1 rounded-full border border-white/20 px-4 py-3 text-sm font-bold text-white"
-              >
-                Close
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setInsufficientBalance(null);
-                  navigate("/wallet");
-                }}
-                className="flex-1 rounded-full bg-[#55baff] px-4 py-3 text-sm font-black text-[#1a082a]"
-              >
-                Add Funds
-              </button>
-            </div>
-          </section>
-        </div>
-      )}
     </div>
   );
 }
