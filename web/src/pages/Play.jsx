@@ -281,7 +281,7 @@ export default function Play() {
 
   function getOpenAction(c) {
     if (c.isDummy) {
-      return <span className="rounded-full border border-amber-300/70 bg-amber-950/70 px-2 py-1 text-[9px] font-black text-amber-200">DEMO</span>;
+      return <span className="rounded-full border border-amber-300/70 bg-amber-950/70 px-2 py-1 text-[9px] font-black text-amber-200">SIMULATED</span>;
     }
 
     const isBusy = busyBattleAction?.id === c.id;
@@ -480,7 +480,7 @@ function OpenCard({ battle, action, onCancel, cancelDisabled }) {
       <div className="col-start-2 row-start-1 flex min-w-0 items-center gap-2 pr-5">
         {battle.isDummy && (
           <span className="inline-flex shrink-0 rounded-full border border-amber-300/70 bg-amber-950/70 px-2 py-1 text-[9px] font-black text-amber-200">
-            DEMO
+            SIMULATED
           </span>
         )}
         <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-blue-500/80 bg-blue-950/70 px-2 py-1 text-[10px] font-bold text-white">
@@ -549,7 +549,7 @@ function RunningBattleCard({ battle, playerNames, onClick, statusLabel, pending 
           <span className="text-xs font-bold text-white sm:text-sm">Playing For</span>
           {battle.isDummy && (
             <span className="rounded-full border border-amber-300/70 bg-amber-950/70 px-2 py-1 text-[9px] font-black text-amber-200">
-              DEMO
+              SIMULATED
             </span>
           )}
         </div>
