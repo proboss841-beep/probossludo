@@ -102,6 +102,15 @@ export default function Matches() {
         subtitle={`${contests.data?.total ?? 0} battles`}
         action={
           <div className="flex flex-col items-end gap-2">
+            <form onSubmit={submitSearch} className="flex items-end gap-2">
+              <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name or phone…" className="!w-56" />
+              <Button type="submit">Search</Button>
+              {search && (
+                <Button type="button" variant="subtle" onClick={clearSearch}>
+                  Clear
+                </Button>
+              )}
+            </form>
             <div className="flex max-w-full flex-wrap gap-1 rounded-xl border border-[#f0c2d8] bg-white p-1">
               {tabs.map((t) => (
                 <Link key={t.value} to={`/matches?tab=${t.value}`} onClick={() => { if (search && t.value !== "total") clearSearch(); }}>
@@ -121,15 +130,6 @@ export default function Matches() {
               ))}
             </div>
             {search && <p className="text-[11px] font-semibold text-[#a56a83]">Showing matching battles across all statuses. Clear search to filter by status.</p>}
-            <form onSubmit={submitSearch} className="flex items-end gap-2">
-              <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name or phone…" className="!w-56" />
-              <Button type="submit">Search</Button>
-              {search && (
-                <Button type="button" variant="subtle" onClick={clearSearch}>
-                  Clear
-                </Button>
-              )}
-            </form>
           </div>
         }
       />
