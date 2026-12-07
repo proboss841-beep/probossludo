@@ -1,8 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api.js";
-import { useAdminUserSearch } from "../hooks/useAdminUserSearch.js";
 import { useToast } from "../components/Toast.jsx";
 import { Badge, Button, Card, Input, Modal, Money, PageHeading, Pagination, Select, Skeleton, Table } from "../components/ui.jsx";
 import AuthedImage from "../components/AuthedImage.jsx";
@@ -32,18 +31,44 @@ export default function Matches() {
   const tabs = TABS.filter((t) => !t.perm || canSee(authState().user, t.perm));
   const tab = TABS.some((t) => t.value === sp.get("tab")) ? sp.get("tab") : "running";
   const [page, setPage] = useState(1);
-  const { q, setQ, search, submitSearch, clearSearch } = useAdminUserSearch(() => setPage(1));
+
+  // Search state: `q` = input draft, `search` = committed query
+  const [q, setQ] = useState("");
+  const [search, setSearch] = useState("");
+
   const [selectedId, setSelectedId] = useState(null);
   const [winner, setWinner] = useState("");
   const [note, setNote] = useState("");
   const [previewKey, setPreviewKey] = useState(null);
 
-  useEffect(() => { setPage(1); }, [tab]);
+  useEffect(() => {
+    setPage(1);
+  }, [tab]);
+
+  const submitSearch = (e) => {
+    e.preventDefault();
+    setSearch(q.trim());
+    setPage(1);
+  };
+
+  const clearSearch = () => {
+    setQ("");
+    setSearch("");
+    setPage(1);
+  };
 
   const contests = useQuery({
     queryKey: ["contests", page, tab, search],
-    queryFn: () => api(`/admin/contests?page=${page}&limit=${LIMIT}&group=${search ? "total" : tab}${search ? `&q=${encodeURIComponent(search)}` : ""}`),
-    keepPreviousData: true,
+    queryFn: () => {
+      const params = new URLSearchParams({
+        page: String(page),
+        limit: String(LIMIT),
+        group: search ? "total" : tab,
+      });
+      if (search) params.set("q", search);
+      return api(`/admin/contests?${params.toString()}`);
+    },
+    placeholderData: keepPreviousData,
   });
 
   const detail = useQuery({
@@ -59,26 +84,39 @@ export default function Matches() {
   };
 
   const settle = useMutation({
-    mutationFn: () => api("/admin/contests/settle", {
-      method: "POST",
-      body: { contestId: selectedId, winnerUserId: winner, ...(note.trim() ? { note: note.trim() } : {}) },
-    }),
-    onSuccess: () => { toast.success("Battle settled — prize paid"); invalidateAll(); setNote(""); },
+    mutationFn: () =>
+      api("/admin/contests/settle", {
+        method: "POST",
+        body: { contestId: selectedId, winnerUserId: winner, ...(note.trim() ? { note: note.trim() } : {}) },
+      }),
+    onSuccess: () => {
+      toast.success("Battle settled — prize paid");
+      invalidateAll();
+      setNote("");
+    },
     onError: (err) => toast.error(err.message),
   });
 
   const refund = useMutation({
-    mutationFn: () => api(`/admin/contests/${selectedId}/refund`, {
-      method: "POST",
-      body: note.trim() ? { note: note.trim() } : {},
-    }),
-    onSuccess: () => { toast.success("Both amounts refunded"); invalidateAll(); setNote(""); },
+    mutationFn: () =>
+      api(`/admin/contests/${selectedId}/refund`, {
+        method: "POST",
+        body: note.trim() ? { note: note.trim() } : {},
+      }),
+    onSuccess: () => {
+      toast.success("Both amounts refunded");
+      invalidateAll();
+      setNote("");
+    },
     onError: (err) => toast.error(err.message),
   });
 
   const forceExpire = useMutation({
     mutationFn: () => api(`/admin/contests/${selectedId}/force-expire`, { method: "POST", body: {} }),
-    onSuccess: () => { toast.success("Open battle expired — amount refunded"); invalidateAll(); },
+    onSuccess: () => {
+      toast.success("Open battle expired — amount refunded");
+      invalidateAll();
+    },
     onError: (err) => toast.error(err.message),
   });
 
@@ -103,17 +141,29 @@ export default function Matches() {
         action={
           <div className="flex flex-col items-end gap-2">
             <form onSubmit={submitSearch} className="flex items-end gap-2">
-              <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name or phone…" className="!w-56" />
+              <Input
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="Name or phone…"
+                className="!w-56"
+              />
               <Button type="submit">Search</Button>
-              {search && (
+              {(search || q) && (
                 <Button type="button" variant="subtle" onClick={clearSearch}>
                   Clear
                 </Button>
               )}
             </form>
+
             <div className="flex max-w-full flex-wrap gap-1 rounded-xl border border-[#f0c2d8] bg-white p-1">
               {tabs.map((t) => (
-                <Link key={t.value} to={`/matches?tab=${t.value}`} onClick={() => { if (search && t.value !== "total") clearSearch(); }}>
+                <Link
+                  key={t.value}
+                  to={`/matches?tab=${t.value}`}
+                  onClick={() => {
+                    if (search && t.value !== "total") clearSearch();
+                  }}
+                >
                   <span
                     className={`block rounded-lg px-2.5 py-1.5 text-xs font-bold transition-colors ${
                       (search ? t.value === "total" : tab === t.value)
@@ -129,7 +179,12 @@ export default function Matches() {
                 </Link>
               ))}
             </div>
-            {search && <p className="text-[11px] font-semibold text-[#a56a83]">Showing matching battles across all statuses. Clear search to filter by status.</p>}
+
+            {search && (
+              <p className="text-[11px] font-semibold text-[#a56a83]">
+                Showing matching battles across all statuses. Clear search to filter by status.
+              </p>
+            )}
           </div>
         }
       />
@@ -144,7 +199,15 @@ export default function Matches() {
             <Table
               columns={[
                 { key: "id", label: "Battle", render: (r) => <span className="font-mono text-xs">{shortId(r.id)}</span> },
-                { key: "stake", label: "Amount", render: (r) => <span className="font-bold"><Money paise={r.stake} /></span> },
+                {
+                  key: "stake",
+                  label: "Amount",
+                  render: (r) => (
+                    <span className="font-bold">
+                      <Money paise={r.stake} />
+                    </span>
+                  ),
+                },
                 {
                   key: "players",
                   label: "Players",
@@ -197,21 +260,42 @@ export default function Matches() {
           <div className="space-y-4">
             {/* summary */}
             <div className="grid grid-cols-2 gap-x-5 gap-y-1.5 rounded-xl border border-[#f0c2d8] bg-[#fdf1f7] p-3 text-xs sm:grid-cols-3">
-              <p><b>Battle:</b> <span className="font-mono">{c.id}</span></p>
-              <p className="flex items-center gap-1"><b>Status:</b> <Badge status={c.status} /></p>
-              <p><b>Amount:</b> <Money paise={c.stake} /></p>
-              <p><b>Prize:</b> <Money paise={c.settlement?.prizePaise ?? 0} /></p>
-              <p><b>Room code:</b> <span className="font-mono text-black">{c.roomCode || "—"}</span></p>
-              <p><b>Winner:</b> {c.winner?.name || "—"}</p>
-              <p><b>Created:</b> {c.createdAt ? new Date(c.createdAt).toLocaleString("en-IN") : "—"}</p>
-              <p><b>Settled by:</b> {c.settlement?.settledBy || "—"}</p>
-              <p><b>Settled at:</b> {c.settlement?.settledAt ? new Date(c.settlement.settledAt).toLocaleString("en-IN") : "—"}</p>
+              <p>
+                <b>Battle:</b> <span className="font-mono">{c.id}</span>
+              </p>
+              <p className="flex items-center gap-1">
+                <b>Status:</b> <Badge status={c.status} />
+              </p>
+              <p>
+                <b>Amount:</b> <Money paise={c.stake} />
+              </p>
+              <p>
+                <b>Prize:</b> <Money paise={c.settlement?.prizePaise ?? 0} />
+              </p>
+              <p>
+                <b>Room code:</b> <span className="font-mono text-black">{c.roomCode || "—"}</span>
+              </p>
+              <p>
+                <b>Winner:</b> {c.winner?.name || "—"}
+              </p>
+              <p>
+                <b>Created:</b> {c.createdAt ? new Date(c.createdAt).toLocaleString("en-IN") : "—"}
+              </p>
+              <p>
+                <b>Settled by:</b> {c.settlement?.settledBy || "—"}
+              </p>
+              <p>
+                <b>Settled at:</b> {c.settlement?.settledAt ? new Date(c.settlement.settledAt).toLocaleString("en-IN") : "—"}
+              </p>
             </div>
 
             {c.conflict?.active && (
               <p className="rounded-xl border border-orange-200 bg-orange-50 px-3 py-2.5 text-xs font-bold text-orange-700">
-                Dispute opened{c.conflict.raisedBy ? ` by ${c.conflict.raisedBy}` : ""} — {c.conflict.reason || "no reason given"}
-                {c.conflict.autoRefundAt ? ` · auto-refunds ${new Date(c.conflict.autoRefundAt).toLocaleString("en-IN")}` : ""}
+                Dispute opened{c.conflict.raisedBy ? ` by ${c.conflict.raisedBy}` : ""} —{" "}
+                {c.conflict.reason || "no reason given"}
+                {c.conflict.autoRefundAt
+                  ? ` · auto-refunds ${new Date(c.conflict.autoRefundAt).toLocaleString("en-IN")}`
+                  : ""}
               </p>
             )}
 
@@ -228,7 +312,15 @@ export default function Matches() {
                     <p className="mt-1 text-xs">
                       <b>Reported:</b>{" "}
                       {report ? (
-                        <Badge status={report.outcome === "won" ? "approved" : report.outcome === "lost" ? "rejected" : "cancel_requested"} />
+                        <Badge
+                          status={
+                            report.outcome === "won"
+                              ? "approved"
+                              : report.outcome === "lost"
+                                ? "rejected"
+                                : "cancel_requested"
+                          }
+                        />
                       ) : (
                         <span className="text-[#a56a83]">not yet</span>
                       )}
@@ -272,13 +364,20 @@ export default function Matches() {
                       value={winner}
                       onChange={(e) => setWinner(e.target.value)}
                       placeholder="Select winner…"
-                      options={players.filter((p) => p.id).map((p) => ({
-                        value: String(p.id),
-                        label: `${p.name || "player"} (seat ${p.seat})`,
-                      }))}
+                      options={players
+                        .filter((p) => p.id)
+                        .map((p) => ({
+                          value: String(p.id),
+                          label: `${p.name || "player"} (seat ${p.seat})`,
+                        }))}
                     />
                   </div>
-                  <Input label="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} className="min-w-[180px] flex-1" />
+                  <Input
+                    label="Note (optional)"
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                    className="min-w-[180px] flex-1"
+                  />
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <Button variant="success" disabled={busy || !winner} onClick={() => settle.mutate()}>
@@ -305,7 +404,11 @@ export default function Matches() {
                   { key: "user", label: "User", render: (r) => r.user?.name || r.user?.id || "—" },
                   { key: "amountPaise", label: "Amount", render: (r) => <Money paise={r.amountPaise ?? 0} signed /> },
                   { key: "heldDeltaPaise", label: "Held Δ", render: (r) => <Money paise={r.heldDeltaPaise ?? 0} signed /> },
-                  { key: "createdAt", label: "Time", render: (r) => (r.createdAt ? new Date(r.createdAt).toLocaleString("en-IN") : "—") },
+                  {
+                    key: "createdAt",
+                    label: "Time",
+                    render: (r) => (r.createdAt ? new Date(r.createdAt).toLocaleString("en-IN") : "—"),
+                  },
                 ]}
                 data={ledger}
                 empty="No ledger entries"
