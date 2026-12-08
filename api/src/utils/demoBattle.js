@@ -1,10 +1,15 @@
 import { randomInt } from "node:crypto";
 import { MIN_STAKE_PAISE, STAKE_STEP_PAISE } from "../lib/shared/prize.js";
+import { CONTEST_STATES } from "../lib/shared/contestStates.js";
 
 const DEMO_NAME_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 const DEMO_NAME_LENGTH = 5;
 export const MAX_DEMO_STAKE_PAISE = 5_000_000 - STAKE_STEP_PAISE; // Highest ₹50 increment below ₹50,000
+export const MIN_RUNNING_MATCHES = 3;
 const STAKE_COUNT = (MAX_DEMO_STAKE_PAISE - MIN_STAKE_PAISE) / STAKE_STEP_PAISE + 1;
+const RUNNING_PREVIEW_INTERVAL_MS = 20 * 60_000;
+let previewWindowStart;
+let runningPreviews;
 
 export function demoPlayerName(name) {
   return name?.replace(/^demo\s+/i, "").trim();
@@ -39,4 +44,27 @@ export function createRotatedDemoBattle(previous = {}) {
     opponentName,
     stakePaise: randomDemoStake(previous.stake),
   };
+}
+
+// Keep fallback cards stable between refreshes. These previews only exist in the feed.
+export function getRunningPreviews() {
+  const windowStart = Math.floor(Date.now() / RUNNING_PREVIEW_INTERVAL_MS) * RUNNING_PREVIEW_INTERVAL_MS;
+  if (windowStart === previewWindowStart) return runningPreviews;
+
+  previewWindowStart = windowStart;
+  runningPreviews = Array.from({ length: MIN_RUNNING_MATCHES }, (_, slot) => {
+    const { name, opponentName, stakePaise } = createRotatedDemoBattle();
+    return {
+      _id: `running-preview-${slot + 1}`,
+      status: CONTEST_STATES.RUNNING,
+      createdAt: new Date(windowStart),
+      isDummy: true,
+      dummyName: name,
+      dummyOpponentName: opponentName,
+      stake: stakePaise,
+      players: [{ seat: 1 }, { seat: 2 }],
+      isParticipant: () => false,
+    };
+  });
+  return runningPreviews;
 }

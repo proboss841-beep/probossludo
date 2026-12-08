@@ -6,7 +6,7 @@ import { NotFoundError, ForbiddenError, ConflictError, BadRequestError, computeP
 import { validate } from "../lib/shared/schemas/index.js";
 import { emitContestUpdate, emitWalletUpdate } from "../realtime/io.js";
 import { log } from "../config/logger.js";
-import { demoPlayerName } from "../utils/demoBattle.js";
+import { demoPlayerName, getRunningPreviews, MIN_RUNNING_MATCHES } from "../utils/demoBattle.js";
 
 const l = log("contest.controller");
 
@@ -66,7 +66,17 @@ export async function listRunning(req, res) {
   const includeDemos = req.query.includeDemos === "true";
   const { items, total } = await contestService.listRunningContests({ page, limit, includeDemos });
   await Contest.populate(items, { path: "players.userId", select: "name" });
-  res.json({ items: items.map((c) => contestDto(c, { userId: req.user.id })), total, page, limit });
+  const offset = (page - 1) * limit;
+  const missing = includeDemos ? Math.max(0, MIN_RUNNING_MATCHES - total) : 0;
+  const from = Math.max(0, offset - total);
+  const to = Math.min(missing, offset + limit - total);
+  const previews = to > from ? getRunningPreviews().slice(from, to) : [];
+  res.json({
+    items: [...items, ...previews].map((contest) => contestDto(contest, { userId: req.user.id })),
+    total: total + missing,
+    page,
+    limit,
+  });
 }
 
 /** GET /contests/mine */
