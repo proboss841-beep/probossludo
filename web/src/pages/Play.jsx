@@ -33,7 +33,7 @@ export default function Play() {
 
   const open = useQuery({
     queryKey: ["contests", "open"],
-    queryFn: () => api("/contests/open"),
+    queryFn: () => api("/contests/open?includeDemos=true"),
     refetchInterval: 15_000,
   });
   const mine = useQuery({
@@ -432,7 +432,9 @@ export default function Play() {
           <h2 className="text-lg font-black tracking-wider uppercase text-transparent bg-clip-text bg-gradient-to-r from-[#55baff] to-[#f41468] drop-shadow-[0_0_12px_rgba(244,20,104,0.4)]">
             Open Battles
           </h2>
-          <span className="text-xs font-bold text-white flex items-center gap-1">⚔️ live</span>
+          {visibleOpenBattles.some((battle) => !battle.isDummy) && (
+            <span className="text-xs font-bold text-white flex items-center gap-1">⚔️ live</span>
+          )}
         </div>
         <div className="mt-2 flex flex-col gap-3">
           {loading && <Skeleton className="h-24 w-full" />}
@@ -442,7 +444,7 @@ export default function Play() {
             <OpenCard
               key={c.id}
               battle={c}
-              action={getOpenAction(c)}
+              action={c.isDummy ? <span className="text-center text-[10px] font-bold text-slate-300">View only</span> : getOpenAction(c)}
               onCancel={
                 (c.status === "open" && creatorOf(c)?.isYou) ||
                 (c.status === "join_requested" && opponentOf(c)?.isYou)
@@ -503,14 +505,14 @@ function OpenCard({ battle, action, onCancel, cancelDisabled }) {
       <div className="col-start-2 row-start-1 flex min-w-0 items-center gap-2 pr-5">
         <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-blue-500/80 bg-blue-950/70 px-2 py-1 text-[10px] font-bold text-white">
           <span className="h-2 w-2 rounded-full bg-sky-300 shadow-[0_0_8px_rgba(125,211,252,.9)]" />
-          {battle.status === "join_requested" ? "Request" : "Live"}
+          {battle.isDummy ? "Open Match" : battle.status === "join_requested" ? "Request" : "Live"}
         </span>
         <h3 className="truncate text-[13px] font-black text-white">{creator?.name || "Player"}</h3>
       </div>
       <div className={`col-start-2 row-start-2 flex min-w-0 items-center ${hasMiddleActions ? "justify-between gap-4" : "gap-2"}`}>
-        <MoneyBlock label="Entry Fee" value={battle.stake} compact={hasMiddleActions} />
+        <MoneyBlock label={battle.isDummy ? "Stake" : "Entry Fee"} value={battle.stake} compact={hasMiddleActions} />
         {!hasMiddleActions && <div className="h-9 w-px shrink-0 bg-blue-300/50" />}
-        <MoneyBlock label="Winning Prize" value={prize} compact={hasMiddleActions} />
+        <MoneyBlock label={battle.isDummy ? "Prize" : "Winning Prize"} value={prize} compact={hasMiddleActions} />
       </div>
       {hasMiddleActions && <div className="col-start-2 row-start-3 flex justify-center">{action}</div>}
       <div className={`col-start-3 row-start-1 ${hasMiddleActions ? "row-span-3" : "row-span-2"} flex translate-y-3 items-center justify-center`}>

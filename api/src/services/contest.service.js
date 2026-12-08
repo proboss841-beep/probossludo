@@ -17,6 +17,7 @@ const l = log("contest");
 
 const OPEN_LIST_TTL = 3; // seconds — cache for /contests/open (fixes P2)
 const OPEN_LIST_KEY = "contests:open:list:v1";
+const OPEN_LIST_WITH_DEMOS_KEY = "contests:open:list:with-demos:v1";
 const BATTLE_OPEN_TTL_MS = 10 * 60 * 1000; // unjoined battles die in 10 min
 
 /** Adda Ludo rule: a player may hold at most this many open (searching) battles. */
@@ -208,6 +209,7 @@ export async function rotateDummyContests(status) {
     });
   }
 
+  if (rotated && status === CONTEST_STATES.OPEN) await invalidateOpenList();
   if (rotated) l.info({ rotated, status }, "demo battles rotated");
   return rotated;
 }
@@ -708,11 +710,12 @@ export async function expireStaleOpenContests() {
  * open set is cached for OPEN_LIST_TTL seconds and invalidated on every write.
  * Cached entries are hydrated back into Mongoose documents so contestDto()
  * instance methods (isParticipant) keep working on cache hits.
- * @param {{ page: number, limit: number }} opts
+ * @param {{ page: number, limit: number, includeDemos?: boolean }} opts
  * @returns {Promise<{ items: mongoose.Document[], total: number }>}
  */
-export async function listOpenContests({ page, limit }) {
-  const cached = await readOpenListCache();
+export async function listOpenContests({ page, limit, includeDemos = false }) {
+  const cacheKey = includeDemos ? OPEN_LIST_WITH_DEMOS_KEY : OPEN_LIST_KEY;
+  const cached = await readOpenListCache(cacheKey);
 
   let items, total;
   if (cached) {
@@ -724,11 +727,12 @@ export async function listOpenContests({ page, limit }) {
     const filter = {
       status: CONTEST_STATES.OPEN,
       expiresAt: { $gt: new Date() },
-      isDummy: { $ne: true },
     };
-    total = await Contest.countDocuments(filter);
-    const all = await Contest.find(filter).sort({ createdAt: -1 }).lean();
-    if (all.length) await writeOpenListCache(all, total);
+    if (!includeDemos) filter.isDummy = { $ne: true };
+    const sort = includeDemos ? { isDummy: 1, createdAt: -1 } : { createdAt: -1 };
+    const all = await Contest.find(filter).sort(sort).lean();
+    total = all.length;
+    if (total) await writeOpenListCache(cacheKey, all, total);
     const skip = (page - 1) * limit;
     const pageDocs = all.slice(skip, skip + limit);
     items = pageDocs.map((doc) => Contest.hydrate(doc));
@@ -778,13 +782,13 @@ export async function listRunningContests({ page, limit, includeDemos = false })
 /** Invalidate the open list cache — called on every write that affects open battles. */
 export async function invalidateOpenList() {
   const { redis } = await import("../db/redis.js");
-  await redis.del(OPEN_LIST_KEY);
+  await redis.del(OPEN_LIST_KEY, OPEN_LIST_WITH_DEMOS_KEY);
 }
 
-async function readOpenListCache() {
+async function readOpenListCache(key) {
   try {
     const { redis } = await import("../db/redis.js");
-    const raw = await redis.get(OPEN_LIST_KEY);
+    const raw = await redis.get(key);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     return { total: parsed.total, items: parsed.items };
@@ -793,10 +797,10 @@ async function readOpenListCache() {
   }
 }
 
-async function writeOpenListCache(items, total) {
+async function writeOpenListCache(key, items, total) {
   try {
     const { redis } = await import("../db/redis.js");
-    await redis.set(OPEN_LIST_KEY, JSON.stringify({ total, items }), "EX", OPEN_LIST_TTL);
+    await redis.set(key, JSON.stringify({ total, items }), "EX", OPEN_LIST_TTL);
   } catch {
     // cache write failure is non-fatal — the DB result still gets returned to the caller
   }

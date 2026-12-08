@@ -8,7 +8,7 @@ import { useToast } from "../components/Toast.jsx";
 import { Button, Card, Input, Money, PageHeading, Skeleton, Table } from "../components/ui.jsx";
 
 const KINDS = [
-  { value: "open", label: "Open Demo Battles", hint: "Admin-only preview; hidden from the public lobby and not joinable." },
+  { value: "open", label: "Open Demo Battles", hint: "Shown in the player lobby as view only. Names and amounts rotate every 7 minutes." },
   { value: "running", label: "Running Demo Battles", hint: "The player lobby shows up to four at a time. Names and amounts rotate every 20 minutes." },
 ];
 
