@@ -14,7 +14,7 @@ const KINDS = [
 
 /**
  * Demo battles — clearly labeled simulations, never playable or included in
- * real match totals. Running demos rotate names and amounts every 20 minutes.
+ * real match totals. Names and amounts rotate in both demo lists.
  */
 export default function DummyBattles() {
   const qc = useQueryClient();
@@ -84,7 +84,7 @@ export default function DummyBattles() {
     <div className="space-y-4">
       <PageHeading
         title="Demo battles"
-        subtitle={`${openCount} open · ${runningCount} running — amounts rotate every 7 min (open) or 20 min (running)`}
+        subtitle={`${openCount} open · ${runningCount} running — names and amounts rotate every 7 min (open) or 20 min (running)`}
       />
 
       <Card>
@@ -125,7 +125,7 @@ export default function DummyBattles() {
         </div>
         <p className="mt-2 text-[11px] text-[#a56a83]">
           {kind === "open"
-            ? "The amount rotates every 7 minutes."
+            ? "The player name and amount rotate every 7 minutes."
             : "Visible to admins only; it is not shown in the public running list. Its names and amount rotate every 20 minutes."}
         </p>
       </Card>

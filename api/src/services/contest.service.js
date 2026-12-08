@@ -190,7 +190,8 @@ export async function rotateDummyContests(status) {
       {
         $set: {
           stake: next.stakePaise,
-          ...(running ? { dummyName: next.name, dummyOpponentName: next.opponentName } : {}),
+          dummyName: next.name,
+          ...(running ? { dummyOpponentName: next.opponentName } : {}),
         },
       }
     );
