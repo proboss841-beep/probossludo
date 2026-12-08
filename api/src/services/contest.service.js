@@ -753,17 +753,18 @@ export async function listMyContests(userId, { page, limit }) {
   return { items, total };
 }
 
-export async function listRunningContests({ page, limit }) {
+export async function listRunningContests({ page, limit, includeDemos = false }) {
   const runningStatuses = [
     CONTEST_STATES.RUNNING,
     CONTEST_STATES.ROOM_SUBMITTED,
     CONTEST_STATES.RESULT_SUBMITTED,
     CONTEST_STATES.CANCEL_REQUESTED,
   ];
-  // Admin-created demo battles are excluded from the public running feed.
-  const filter = { status: { $in: runningStatuses }, isDummy: { $ne: true } };
+  const filter = { status: { $in: runningStatuses } };
+  if (!includeDemos) filter.isDummy = { $ne: true };
+  const sort = includeDemos ? { isDummy: 1, createdAt: -1 } : { createdAt: -1 };
   const [items, total] = await Promise.all([
-    Contest.find(filter).sort({ createdAt: -1 }).populate("players.userId", "name")
+    Contest.find(filter).sort(sort).populate("players.userId", "name")
       .skip((page - 1) * limit).limit(limit),
     Contest.countDocuments(filter),
   ]);

@@ -58,13 +58,14 @@ export async function listOpen(req, res) {
   res.json({ items: items.map((c) => contestDto(c, { userId: req.user.id })), total, page, limit });
 }
 
-/** GET /contests/running — live player battles visible to all users; admin demos are excluded.
+/** GET /contests/running — live battles and optional demos for clients that label them.
  * Non-participants get the DTO without room codes / result reports (the
  * participant gate inside contestDto keeps room codes private). */
 export async function listRunning(req, res) {
   const page = Math.max(1, Number(req.query.page) || 1);
   const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 20));
-  const { items, total } = await contestService.listRunningContests({ page, limit });
+  const includeDemos = req.query.includeDemos === "true";
+  const { items, total } = await contestService.listRunningContests({ page, limit, includeDemos });
   await Contest.populate(items, { path: "players.userId", select: "name" });
   res.json({ items: items.map((c) => contestDto(c, { userId: req.user.id })), total, page, limit });
 }
