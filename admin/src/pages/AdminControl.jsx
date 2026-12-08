@@ -1,6 +1,8 @@
 import React, { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import NameMobileSearch from "../components/NameMobileSearch.jsx";
+import { useAdminUserSearch } from "../hooks/useAdminUserSearch.js";
 import { api } from "../lib/api.js";
 import { useToast } from "../components/Toast.jsx";
 import { Badge, Button, Card, Input, Modal, Money, PageHeading, Panel, Select, Skeleton, Table } from "../components/ui.jsx";
@@ -138,8 +140,16 @@ function AdminData() {
   const { toast } = useToast();
   const [editing, setEditing] = useState(null);
 
-  const list = useQuery({ queryKey: ["admin-list"], queryFn: () => api("/admin/admin-list") });
-  const report = useQuery({ queryKey: ["agent-report"], queryFn: () => api("/admin/agent-report") });
+  const userSearch = useAdminUserSearch();
+  const { search } = userSearch;
+  const list = useQuery({
+    queryKey: ["admin-list", search],
+    queryFn: () => api(`/admin/admin-list?q=${encodeURIComponent(search)}`),
+  });
+  const report = useQuery({
+    queryKey: ["agent-report", search],
+    queryFn: () => api(`/admin/agent-report?q=${encodeURIComponent(search)}`),
+  });
 
   const remove = useMutation({
     mutationFn: (id) => api(`/admin/delete/${id}`, { method: "DELETE" }),
@@ -156,6 +166,7 @@ function AdminData() {
   return (
     <div className="space-y-4">
       <Panel title="Admin / Agent accounts">
+        <NameMobileSearch {...userSearch} />
         {list.isLoading ? (
           <Skeleton className="h-48 w-full" />
         ) : list.isError ? (

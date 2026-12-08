@@ -1,5 +1,7 @@
 import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import NameMobileSearch from "../components/NameMobileSearch.jsx";
+import { useAdminUserSearch } from "../hooks/useAdminUserSearch.js";
 import { api } from "../lib/api.js";
 import { rupeesToPaise } from "../lib/money.js";
 import { useToast } from "../components/Toast.jsx";
@@ -23,9 +25,13 @@ export default function DummyBattles() {
   const [mobile, setMobile] = useState("");
   const [opponentName, setOpponentName] = useState("");
 
+  const userSearch = useAdminUserSearch();
+  const { search } = userSearch;
+
   const list = useQuery({
-    queryKey: ["dummy-contests"],
-    queryFn: () => api("/admin/dummy-contests"),
+    queryKey: ["dummy-contests", search],
+    queryFn: () => api(`/admin/dummy-contests?q=${encodeURIComponent(search)}`),
+    refetchInterval: 15_000,
   });
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ["dummy-contests"] });
@@ -78,7 +84,7 @@ export default function DummyBattles() {
     <div className="space-y-4">
       <PageHeading
         title="Demo battles"
-        subtitle={`${openCount} open · ${runningCount} running — running demos rotate every 20 minutes`}
+        subtitle={`${openCount} open · ${runningCount} running — amounts rotate every 7 min (open) or 20 min (running)`}
       />
 
       <Card>
@@ -119,12 +125,13 @@ export default function DummyBattles() {
         </div>
         <p className="mt-2 text-[11px] text-[#a56a83]">
           {kind === "open"
-            ? "Visible to admins only; it is not shown in the player lobby and cannot be joined."
+            ? "The amount rotates every 7 minutes."
             : "Visible to admins only; it is not shown in the public running list. Its names and amount rotate every 20 minutes."}
         </p>
       </Card>
 
       <Card>
+        <NameMobileSearch {...userSearch} />
         {list.isLoading ? (
           <Skeleton className="h-40 w-full" />
         ) : list.isError ? (
@@ -145,7 +152,7 @@ export default function DummyBattles() {
               { key: "_actions", label: "", render: (r) => <Button variant="danger" disabled={remove.isPending} onClick={() => remove.mutate(r.id)}>Remove</Button> },
             ]}
             data={items}
-            empty="No demo battles — add one above"
+            empty="No demo battles found"
           />
         )}
       </Card>

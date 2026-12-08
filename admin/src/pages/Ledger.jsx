@@ -1,5 +1,7 @@
 import React, { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import NameMobileSearch from "../components/NameMobileSearch.jsx";
+import { useAdminUserSearch } from "../hooks/useAdminUserSearch.js";
 import { api } from "../lib/api.js";
 import { Card, Money, PageHeading, Pagination, Skeleton, Table } from "../components/ui.jsx";
 
@@ -17,11 +19,13 @@ const TYPES = [
  */
 export default function Ledger() {
   const [page, setPage] = useState(1);
+  const userSearch = useAdminUserSearch(() => setPage(1));
+  const { search } = userSearch;
   const [type, setType] = useState("");
 
   const ledger = useQuery({
-    queryKey: ["ledger", page, type],
-    queryFn: () => api(`/admin/ledger?page=${page}&limit=${LIMIT}${type ? `&type=${type}` : ""}`),
+    queryKey: ["ledger", page, type, search],
+    queryFn: () => api(`/admin/ledger?page=${page}&limit=${LIMIT}${type ? `&type=${type}` : ""}&q=${encodeURIComponent(search)}`),
     keepPreviousData: true,
   });
 
@@ -46,6 +50,7 @@ export default function Ledger() {
       />
 
       <Card>
+        <NameMobileSearch {...userSearch} />
         {ledger.isLoading ? (
           <Skeleton className="h-64 w-full" />
         ) : ledger.isError ? (

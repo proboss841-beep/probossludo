@@ -594,8 +594,15 @@ export async function forceExpire(req, res) {
 /* ---------------------------- demo battles --------------------------- */
 
 /** GET /admin/dummy-contests — labeled demo battles shown in the player lobby. */
-export async function listDummy(_req, res) {
-  const items = await contestService.listDummyContests();
+export async function listDummy(req, res) {
+  const conditions = userSearchConditions(req.query.q);
+  const filter = {};
+  if (conditions) {
+    const [{ name }, phone] = conditions;
+    filter.$or = [{ dummyName: name }, { dummyOpponentName: name }];
+    if (phone) filter.$or.push({ dummyMobile: phone.phone });
+  }
+  const items = await contestService.listDummyContests(filter);
   res.json({
     items: items.map((c) => ({
       id: c._id, stake: c.stake, name: c.dummyName || "Player",
@@ -633,6 +640,8 @@ export async function listLedgerAll(req, res) {
   const { page, limit } = validate(paginationSchema, req.query);
   const filter = {};
   if (req.query.type) filter.type = req.query.type;
+  const conditions = userSearchConditions(req.query.q);
+  if (conditions) filter.userId = { $in: await User.distinct("_id", { $or: conditions }) };
   const [items, total] = await Promise.all([
     LedgerEntry.find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit)
       .populate("userId", "name phone").lean(),
@@ -653,6 +662,8 @@ export async function listAudit(req, res) {
   const { page, limit } = validate(paginationSchema, req.query);
   const filter = {};
   if (req.query.actorId) filter.actorId = req.query.actorId;
+  const conditions = userSearchConditions(req.query.q);
+  if (conditions) filter.actorId = { $in: await User.distinct("_id", { $or: conditions }), ...(filter.actorId ? { $eq: filter.actorId } : {}) };
   const [items, total] = await Promise.all([
     AuditLog.find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit)
       .populate("actorId", "name").lean(),
@@ -798,8 +809,11 @@ export async function settingsReport(req, res) {
 /* ------------------------- admin / agent control ---------------------- */
 
 /** GET /admin/admin-list — every admin / agent account (superadmin only) */
-export async function adminList(_req, res) {
-  const admins = await User.find({ role: { $in: ["superadmin", "admin", "agent"] } })
+export async function adminList(req, res) {
+  const conditions = userSearchConditions(req.query.q);
+  const filter = { role: { $in: ["superadmin", "admin", "agent"] } };
+  if (conditions) filter.$or = conditions;
+  const admins = await User.find(filter)
     .select("+phone")
     .sort({ createdAt: -1 })
     .lean();
@@ -876,10 +890,14 @@ export async function deleteAdmin(req, res) {
 }
 
 /** GET /admin/agent-report — per-admin/agent approvals, bonus and penalty */
-export async function agentReport(_req, res) {
+export async function agentReport(req, res) {
   const start = istDayStart();
+  const conditions = userSearchConditions(req.query.q);
+  const actorId = conditions
+    ? { $in: await User.distinct("_id", { $or: conditions }) }
+    : { $ne: null };
   const rows = await LedgerEntry.aggregate([
-    { $match: { actorId: { $ne: null }, type: { $in: ["deposit", "withdrawal_paid", "adjustment"] } } },
+    { $match: { actorId, type: { $in: ["deposit", "withdrawal_paid", "adjustment"] } } },
     {
       $group: {
         _id: "$actorId",

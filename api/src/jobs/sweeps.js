@@ -5,8 +5,9 @@ import { log } from "../config/logger.js";
 import {
   expireStaleOpenContests,
   expireStaleConflicts,
-  rotateDummyRunningContests,
+  rotateDummyContests,
 } from "../services/contest.service.js";
+import { CONTEST_STATES } from "../db/models/contest.model.js";
 import { verifyPendingGatewayDeposits } from "../services/deposit.service.js";
 
 const l = log("sweeps");
@@ -49,20 +50,27 @@ export async function startSweeps() {
     { name: "rotate-demo-running-battles", data: {}, opts: { removeOnComplete: { count: 50 } } }
   );
 
+  await queue.upsertJobScheduler(
+    "rotate-demo-open-battles",
+    { every: 7 * 60_000 },
+    { name: "rotate-demo-open-battles", data: {}, opts: { removeOnComplete: { count: 50 } } }
+  );
+
   worker = new Worker(
     QUEUE_NAME,
     async (job) => {
       if (job.name === "expire-open") return { expired: await expireStaleOpenContests() };
       if (job.name === "sla-conflicts") return { refunded: await expireStaleConflicts() };
       if (job.name === "deposit-gateway") return verifyPendingGatewayDeposits();
-      if (job.name === "rotate-demo-running-battles") return { rotated: await rotateDummyRunningContests() };
+      if (job.name === "rotate-demo-running-battles") return { rotated: await rotateDummyContests(CONTEST_STATES.RUNNING) };
+      if (job.name === "rotate-demo-open-battles") return { rotated: await rotateDummyContests(CONTEST_STATES.OPEN) };
       return null;
     },
     { connection, concurrency: 1 }
   );
   worker.on("failed", (job, err) => l.error({ job: job?.name, err: err.message }, "sweep job failed"));
 
-  l.info("sweeps started (expire every 30s, conflict-SLA every 60s, gateway deposits every 60s, demo battles every 20m)");
+  l.info("sweeps started (expire every 30s, conflict-SLA every 60s, gateway deposits every 60s, open demos every 7m, running demos every 20m)");
   return { queue, worker };
 }
 

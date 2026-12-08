@@ -175,36 +175,42 @@ export async function createDummyContest({ stakePaise, name, mobile, kind = "ope
   return contest;
 }
 
-export async function rotateDummyRunningContests() {
-  const runningDummies = await Contest.find({
+export async function rotateDummyContests(status) {
+  const running = status === CONTEST_STATES.RUNNING;
+  const demos = await Contest.find({
     isDummy: true,
-    status: CONTEST_STATES.RUNNING,
+    status,
   }).select("stake dummyName dummyOpponentName").lean();
 
   let rotated = 0;
-  for (const current of runningDummies) {
+  for (const current of demos) {
     const next = createRotatedDemoBattle(current);
     const result = await Contest.updateOne(
-      { _id: current._id, isDummy: true, status: CONTEST_STATES.RUNNING },
-      { $set: { stake: next.stakePaise, dummyName: next.name, dummyOpponentName: next.opponentName } }
+      { _id: current._id, isDummy: true, status, stake: current.stake },
+      {
+        $set: {
+          stake: next.stakePaise,
+          ...(running ? { dummyName: next.name, dummyOpponentName: next.opponentName } : {}),
+        },
+      }
     );
     if (!result.modifiedCount) continue;
 
     rotated += 1;
     emitContestUpdate({
       _id: current._id,
-      status: CONTEST_STATES.RUNNING,
+      status,
       stake: next.stakePaise,
       winnerUserId: null,
     });
   }
 
-  if (rotated) l.info({ rotated }, "running demo battles rotated");
+  if (rotated) l.info({ rotated, status }, "demo battles rotated");
   return rotated;
 }
 
-export async function listDummyContests() {
-  return Contest.find({ isDummy: true }).sort({ createdAt: -1 }).lean();
+export async function listDummyContests(filter = {}) {
+  return Contest.find({ ...filter, isDummy: true }).sort({ createdAt: -1 }).lean();
 }
 
 export async function deleteDummyContest(id) {

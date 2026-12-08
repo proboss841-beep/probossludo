@@ -1,5 +1,7 @@
 import React, { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import NameMobileSearch from "../components/NameMobileSearch.jsx";
+import { useAdminUserSearch } from "../hooks/useAdminUserSearch.js";
 import { api } from "../lib/api.js";
 import { Card, PageHeading, Pagination, Skeleton, Table } from "../components/ui.jsx";
 
@@ -8,10 +10,12 @@ const LIMIT = 25;
 /** Audit — immutable trail of every privileged action taken in the panel. */
 export default function Audit() {
   const [page, setPage] = useState(1);
+  const userSearch = useAdminUserSearch(() => setPage(1));
+  const { search } = userSearch;
 
   const audit = useQuery({
-    queryKey: ["audit", page, LIMIT],
-    queryFn: () => api(`/admin/audit?page=${page}&limit=${LIMIT}`),
+    queryKey: ["audit", page, LIMIT, search],
+    queryFn: () => api(`/admin/audit?page=${page}&limit=${LIMIT}&q=${encodeURIComponent(search)}`),
     keepPreviousData: true,
   });
 
@@ -22,6 +26,7 @@ export default function Audit() {
       <PageHeading title="Audit log" subtitle={`${audit.data?.total ?? 0} privileged actions`} />
 
       <Card>
+        <NameMobileSearch {...userSearch} />
         {audit.isLoading ? (
           <Skeleton className="h-64 w-full" />
         ) : audit.isError ? (
