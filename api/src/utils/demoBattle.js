@@ -5,13 +5,16 @@ const DEMO_NAME_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 const DEMO_NAME_LENGTH = 5;
 const STAKE_COUNT = Math.floor((MAX_STAKE_PAISE - MIN_STAKE_PAISE) / STAKE_STEP_PAISE) + 1;
 
+export function demoPlayerName(name) {
+  return name?.replace(/^demo\s+/i, "").trim();
+}
+
 function randomDemoName(excludedNames) {
   let name;
   do {
-    const handle = Array.from({ length: DEMO_NAME_LENGTH }, () =>
+    name = Array.from({ length: DEMO_NAME_LENGTH }, () =>
       DEMO_NAME_ALPHABET[randomInt(DEMO_NAME_ALPHABET.length)]
     ).join("");
-    name = `Demo ${handle}`;
   } while (excludedNames.includes(name));
   return name;
 }
@@ -26,8 +29,9 @@ function randomStake(previousStake) {
 }
 
 export function createRotatedDemoBattle(previous = {}) {
-  const name = randomDemoName([previous.dummyName, previous.dummyOpponentName]);
-  const opponentName = randomDemoName([name, previous.dummyName, previous.dummyOpponentName]);
+  const previousNames = [previous.dummyName, previous.dummyOpponentName].map(demoPlayerName);
+  const name = randomDemoName(previousNames);
+  const opponentName = randomDemoName([...previousNames, name]);
 
   return {
     name,

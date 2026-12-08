@@ -6,6 +6,7 @@ import { NotFoundError, ForbiddenError, ConflictError, BadRequestError, computeP
 import { validate } from "../lib/shared/schemas/index.js";
 import { emitContestUpdate, emitWalletUpdate } from "../realtime/io.js";
 import { log } from "../config/logger.js";
+import { demoPlayerName } from "../utils/demoBattle.js";
 
 const l = log("contest.controller");
 
@@ -27,9 +28,7 @@ function contestDto(contest, { userId, includeRoomCode = false } = {}) {
       seat: p.seat,
       userId: p.userId?._id || p.userId || null,
       name: contest.isDummy
-        ? p.seat === 1
-          ? contest.dummyName || "Player"
-          : contest.dummyOpponentName || "Player"
+        ? demoPlayerName(p.seat === 1 ? contest.dummyName : contest.dummyOpponentName) || "Player"
         : (p.userId?.name || null),
       isYou: Boolean(userId && p.userId && String(p.userId._id || p.userId) === String(userId)),
     })),
@@ -58,7 +57,7 @@ export async function listOpen(req, res) {
   res.json({ items: items.map((c) => contestDto(c, { userId: req.user.id })), total, page, limit });
 }
 
-/** GET /contests/running — live battles and optional demos for clients that label them.
+/** GET /contests/running — live battles and optional match previews.
  * Non-participants get the DTO without room codes / result reports (the
  * participant gate inside contestDto keeps room codes private). */
 export async function listRunning(req, res) {

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createRotatedDemoBattle } from "../src/utils/demoBattle.js";
 import { MAX_STAKE_PAISE, MIN_STAKE_PAISE, STAKE_STEP_PAISE } from "../src/lib/shared/prize.js";
 
-test("rotated demo battles use new labeled names and a valid different stake", () => {
+test("rotated demo battles use new handles and a valid different stake", () => {
   const previous = {
     dummyName: "Demo ABCDE",
     dummyOpponentName: "Demo FGHIJ",
@@ -11,12 +11,12 @@ test("rotated demo battles use new labeled names and a valid different stake", (
   };
   const next = createRotatedDemoBattle(previous);
 
-  assert.match(next.name, /^Demo [A-HJ-NP-Z]{5}$/);
-  assert.match(next.opponentName, /^Demo [A-HJ-NP-Z]{5}$/);
-  assert.notEqual(next.name, previous.dummyName);
-  assert.notEqual(next.name, previous.dummyOpponentName);
-  assert.notEqual(next.opponentName, previous.dummyName);
-  assert.notEqual(next.opponentName, previous.dummyOpponentName);
+  assert.match(next.name, /^[A-HJ-NP-Z]{5}$/);
+  assert.match(next.opponentName, /^[A-HJ-NP-Z]{5}$/);
+  assert.notEqual(next.name, "ABCDE");
+  assert.notEqual(next.name, "FGHIJ");
+  assert.notEqual(next.opponentName, "ABCDE");
+  assert.notEqual(next.opponentName, "FGHIJ");
   assert.notEqual(next.name, next.opponentName);
   assert.notEqual(next.stakePaise, previous.stake);
   assert.ok(next.stakePaise >= MIN_STAKE_PAISE);

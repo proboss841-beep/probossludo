@@ -9,7 +9,7 @@ import { Button, Card, Input, Money, PageHeading, Skeleton, Table } from "../com
 
 const KINDS = [
   { value: "open", label: "Open Demo Battles", hint: "Admin-only preview; hidden from the public lobby and not joinable." },
-  { value: "running", label: "Running Demo Battles", hint: "Shown as simulated in the player lobby. Names and amount rotate every 20 minutes." },
+  { value: "running", label: "Running Demo Battles", hint: "Shown as a match preview in the player lobby. Names and amount rotate every 20 minutes." },
 ];
 
 /**
@@ -126,7 +126,7 @@ export default function DummyBattles() {
         <p className="mt-2 text-[11px] text-[#a56a83]">
           {kind === "open"
             ? "The player name and amount rotate every 7 minutes."
-            : "Players can see this simulated battle in Running Battles. Its names and amount rotate every 20 minutes."}
+            : "Players can see this match preview in Running Battles. Its names and amount rotate every 20 minutes."}
         </p>
       </Card>
 
