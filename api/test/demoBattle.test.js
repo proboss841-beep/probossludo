@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createRotatedDemoBattle } from "../src/utils/demoBattle.js";
-import { MAX_STAKE_PAISE, MIN_STAKE_PAISE, STAKE_STEP_PAISE } from "../src/lib/shared/prize.js";
+import { createRotatedDemoBattle, MAX_DEMO_STAKE_PAISE } from "../src/utils/demoBattle.js";
+import { MIN_STAKE_PAISE, STAKE_STEP_PAISE } from "../src/lib/shared/prize.js";
 
 test("rotated demo battles use new handles and a valid different stake", () => {
   const previous = {
@@ -20,6 +20,6 @@ test("rotated demo battles use new handles and a valid different stake", () => {
   assert.notEqual(next.name, next.opponentName);
   assert.notEqual(next.stakePaise, previous.stake);
   assert.ok(next.stakePaise >= MIN_STAKE_PAISE);
-  assert.ok(next.stakePaise <= MAX_STAKE_PAISE);
+  assert.ok(next.stakePaise <= MAX_DEMO_STAKE_PAISE);
   assert.equal((next.stakePaise - MIN_STAKE_PAISE) % STAKE_STEP_PAISE, 0);
 });

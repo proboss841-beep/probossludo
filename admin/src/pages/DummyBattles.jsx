@@ -9,7 +9,7 @@ import { Button, Card, Input, Money, PageHeading, Skeleton, Table } from "../com
 
 const KINDS = [
   { value: "open", label: "Open Demo Battles", hint: "Admin-only preview; hidden from the public lobby and not joinable." },
-  { value: "running", label: "Running Demo Battles", hint: "Shown as a match preview in the player lobby. Names and amount rotate every 20 minutes." },
+  { value: "running", label: "Running Demo Battles", hint: "The player lobby shows up to four at a time. Names and amounts rotate every 20 minutes." },
 ];
 
 /**
@@ -72,10 +72,10 @@ export default function DummyBattles() {
     try {
       stakePaise = rupeesToPaise(stake);
     } catch {
-      return toast.error("Enter a valid amount (₹50–₹1,00,000, multiples of ₹50)");
+      return toast.error("Enter an amount from ₹50 to ₹49,950 in multiples of ₹50");
     }
-    if (stakePaise % 5000 !== 0) {
-      return toast.error("Amount must be a multiple of ₹50");
+    if (stakePaise < 5000 || stakePaise > 4_995_000 || stakePaise % 5000 !== 0) {
+      return toast.error("Enter an amount from ₹50 to ₹49,950 in multiples of ₹50");
     }
     create.mutate();
   }
@@ -126,7 +126,7 @@ export default function DummyBattles() {
         <p className="mt-2 text-[11px] text-[#a56a83]">
           {kind === "open"
             ? "The player name and amount rotate every 7 minutes."
-            : "Players can see this match preview in Running Battles. Its names and amount rotate every 20 minutes."}
+            : "The newest four are eligible to appear in Running Battles."}
         </p>
       </Card>
 

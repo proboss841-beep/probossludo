@@ -14,6 +14,7 @@ const AMOUNT_STEP = 50;
 
 const ACTIVE_STATUSES = ["join_requested", "running", "room_submitted", "result_submitted", "cancel_requested"];
 const RUNNING_STATUSES = ["running", "room_submitted", "result_submitted", "cancel_requested"];
+const MAX_VISIBLE_RUNNING_DEMOS = 4;
 
 const creatorOf = (c) => c?.players?.find((p) => p.seat === 1) || null;
 const opponentOf = (c) => c?.players?.find((p) => p.seat === 2) || null;
@@ -125,14 +126,15 @@ export default function Play() {
 
   const runningBattles = useMemo(() => {
     const battles = (running.data?.items || []).filter((c) => RUNNING_STATUSES.includes(c.status));
-    battles.sort((a, b) => {
-      if (Boolean(a.isDummy) !== Boolean(b.isDummy)) return a.isDummy ? 1 : -1;
+    const realBattles = battles.filter((battle) => !battle.isDummy);
+    realBattles.sort((a, b) => {
       const aMine = isMine(a) ? 0 : 1;
       const bMine = isMine(b) ? 0 : 1;
       if (aMine !== bMine) return aMine - bMine;
       return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
     });
-    return battles;
+    const demos = battles.filter((battle) => battle.isDummy).slice(0, MAX_VISIBLE_RUNNING_DEMOS);
+    return [...realBattles, ...demos];
   }, [running.data]);
 
   function invalidate() {
@@ -562,7 +564,7 @@ function RunningBattleCard({ battle, playerNames, onClick, statusLabel, pending 
     >
       <div className="flex min-h-[2rem] min-w-0 items-center justify-between gap-2.5 border-b border-white/10 px-2 pb-2">
         <div className="flex shrink-0 items-center gap-1.5">
-          <span className="text-xs font-bold text-white sm:text-sm">{battle.isDummy ? "Match Preview" : "Playing For"}</span>
+          <span className="text-xs font-bold text-white sm:text-sm">{battle.isDummy ? "Running Match" : "Playing For"}</span>
         </div>
         
         <div className="flex min-w-0 items-center justify-center gap-1.5 rounded-full border border-violet-400/30 bg-gradient-to-b from-[#291566] to-[#170b43] px-3 py-1 shadow-[inset_0_1px_6px_rgba(167,139,250,.15)] mx-auto">

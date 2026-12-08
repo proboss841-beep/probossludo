@@ -11,7 +11,7 @@ import {
 import * as walletService from "./wallet.service.js";
 import { emitContestUpdate, emitWalletUpdate } from "../realtime/io.js";
 import { log } from "../config/logger.js";
-import { createRotatedDemoBattle } from "../utils/demoBattle.js";
+import { createRotatedDemoBattle, MAX_DEMO_STAKE_PAISE } from "../utils/demoBattle.js";
 
 const l = log("contest");
 
@@ -148,9 +148,11 @@ export async function createContest({ userId, stakePaise, ip }) {
   );
 }
 
-/** Admin-created demo battle — shown with a DEMO label and never playable. */
+/** Admin-created demo battle. It never accepts players or settles stakes. */
 export async function createDummyContest({ stakePaise, name, mobile, kind = "open", opponentName }) {
-  if (!isValidStake(stakePaise)) throw new BadRequestError("Unknown amount");
+  if (!isValidStake(stakePaise) || stakePaise > MAX_DEMO_STAKE_PAISE) {
+    throw new BadRequestError("Amount must be ₹50–₹49,950 in multiples of ₹50");
+  }
   const running = kind === "running";
   const players = running
     ? [

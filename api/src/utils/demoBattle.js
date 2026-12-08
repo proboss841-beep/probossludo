@@ -1,9 +1,10 @@
 import { randomInt } from "node:crypto";
-import { MAX_STAKE_PAISE, MIN_STAKE_PAISE, STAKE_STEP_PAISE } from "../lib/shared/prize.js";
+import { MIN_STAKE_PAISE, STAKE_STEP_PAISE } from "../lib/shared/prize.js";
 
 const DEMO_NAME_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 const DEMO_NAME_LENGTH = 5;
-const STAKE_COUNT = Math.floor((MAX_STAKE_PAISE - MIN_STAKE_PAISE) / STAKE_STEP_PAISE) + 1;
+export const MAX_DEMO_STAKE_PAISE = 5_000_000 - STAKE_STEP_PAISE; // Highest ₹50 increment below ₹50,000
+const STAKE_COUNT = (MAX_DEMO_STAKE_PAISE - MIN_STAKE_PAISE) / STAKE_STEP_PAISE + 1;
 
 export function demoPlayerName(name) {
   return name?.replace(/^demo\s+/i, "").trim();
@@ -19,7 +20,7 @@ function randomDemoName(excludedNames) {
   return name;
 }
 
-function randomStake(previousStake) {
+export function randomDemoStake(previousStake) {
   const previousIndex = (previousStake - MIN_STAKE_PAISE) / STAKE_STEP_PAISE;
   const hasPreviousStake =
     Number.isInteger(previousIndex) && previousIndex >= 0 && previousIndex < STAKE_COUNT;
@@ -36,6 +37,6 @@ export function createRotatedDemoBattle(previous = {}) {
   return {
     name,
     opponentName,
-    stakePaise: randomStake(previous.stake),
+    stakePaise: randomDemoStake(previous.stake),
   };
 }
