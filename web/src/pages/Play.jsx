@@ -336,10 +336,10 @@ export default function Play() {
       return (
         <Button
           variant="success"
-          aria-label={`Play battle for ${formatPaise(c.stake)}`}
+          aria-label={c.isDummy ? "Play match preview" : `Play battle for ${formatPaise(c.stake)}`}
           className="!h-16 !w-16 !border-[3px] !border-[#147bff] !bg-[#020817] !p-0 animate-pulse text-[11px] font-black text-white shadow-[0_0_0_3px_rgba(20,123,255,.18),0_0_18px_rgba(20,123,255,.45)] hover:!bg-[#071a36] motion-reduce:animate-none"
           disabled={actionLoading}
-          onClick={() => joinMatch(c)}
+          onClick={() => c.isDummy ? toast.info("This is a preview. Choose an available battle to play.") : joinMatch(c)}
         >
           PLAY
         </Button>
@@ -444,7 +444,7 @@ export default function Play() {
             <OpenCard
               key={c.id}
               battle={c}
-              action={c.isDummy ? <span className="text-center text-[10px] font-bold text-slate-300">View only</span> : getOpenAction(c)}
+              action={getOpenAction(c)}
               onCancel={
                 (c.status === "open" && creatorOf(c)?.isYou) ||
                 (c.status === "join_requested" && opponentOf(c)?.isYou)

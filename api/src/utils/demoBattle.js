@@ -5,8 +5,8 @@ import { CONTEST_STATES } from "../lib/shared/contestStates.js";
 const DEMO_NAME_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 const DEMO_NAME_LENGTH = 5;
 export const MAX_DEMO_STAKE_PAISE = 5_000_000 - STAKE_STEP_PAISE; // Highest ₹50 increment below ₹50,000
+export const MAX_OPEN_DEMO_STAKE_PAISE = 500_000; // ₹5,000
 export const MIN_RUNNING_MATCHES = 3;
-const STAKE_COUNT = (MAX_DEMO_STAKE_PAISE - MIN_STAKE_PAISE) / STAKE_STEP_PAISE + 1;
 const RUNNING_PREVIEW_INTERVAL_MS = 20 * 60_000;
 let previewWindowStart;
 let runningPreviews;
@@ -25,16 +25,17 @@ function randomDemoName(excludedNames) {
   return name;
 }
 
-export function randomDemoStake(previousStake) {
+export function randomDemoStake(previousStake, maxStakePaise = MAX_DEMO_STAKE_PAISE) {
+  const stakeCount = (maxStakePaise - MIN_STAKE_PAISE) / STAKE_STEP_PAISE + 1;
   const previousIndex = (previousStake - MIN_STAKE_PAISE) / STAKE_STEP_PAISE;
   const hasPreviousStake =
-    Number.isInteger(previousIndex) && previousIndex >= 0 && previousIndex < STAKE_COUNT;
-  const index = randomInt(STAKE_COUNT - (hasPreviousStake ? 1 : 0));
+    Number.isInteger(previousIndex) && previousIndex >= 0 && previousIndex < stakeCount;
+  const index = randomInt(stakeCount - (hasPreviousStake ? 1 : 0));
   const selectedIndex = hasPreviousStake && index >= previousIndex ? index + 1 : index;
   return MIN_STAKE_PAISE + selectedIndex * STAKE_STEP_PAISE;
 }
 
-export function createRotatedDemoBattle(previous = {}) {
+export function createRotatedDemoBattle(previous = {}, maxStakePaise = MAX_DEMO_STAKE_PAISE) {
   const previousNames = [previous.dummyName, previous.dummyOpponentName].map(demoPlayerName);
   const name = randomDemoName(previousNames);
   const opponentName = randomDemoName([...previousNames, name]);
@@ -42,7 +43,7 @@ export function createRotatedDemoBattle(previous = {}) {
   return {
     name,
     opponentName,
-    stakePaise: randomDemoStake(previous.stake),
+    stakePaise: randomDemoStake(previous.stake, maxStakePaise),
   };
 }
 

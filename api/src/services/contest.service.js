@@ -11,7 +11,7 @@ import {
 import * as walletService from "./wallet.service.js";
 import { emitContestUpdate, emitWalletUpdate } from "../realtime/io.js";
 import { log } from "../config/logger.js";
-import { createRotatedDemoBattle, MAX_DEMO_STAKE_PAISE } from "../utils/demoBattle.js";
+import { createRotatedDemoBattle, MAX_DEMO_STAKE_PAISE, MAX_OPEN_DEMO_STAKE_PAISE } from "../utils/demoBattle.js";
 
 const l = log("contest");
 
@@ -151,10 +151,12 @@ export async function createContest({ userId, stakePaise, ip }) {
 
 /** Admin-created demo battle. It never accepts players or settles stakes. */
 export async function createDummyContest({ stakePaise, name, mobile, kind = "open", opponentName }) {
-  if (!isValidStake(stakePaise) || stakePaise > MAX_DEMO_STAKE_PAISE) {
-    throw new BadRequestError("Amount must be ₹50–₹49,950 in multiples of ₹50");
-  }
   const running = kind === "running";
+  const maxStakePaise = running ? MAX_DEMO_STAKE_PAISE : MAX_OPEN_DEMO_STAKE_PAISE;
+  if (!isValidStake(stakePaise) || stakePaise > maxStakePaise) {
+    const maxRupees = (maxStakePaise / 100).toLocaleString("en-IN");
+    throw new BadRequestError(`Amount must be ₹50–₹${maxRupees} in multiples of ₹50`);
+  }
   const players = running
     ? [
         { userId: new mongoose.Types.ObjectId(), seat: 1, joinedAt: new Date() },
@@ -180,6 +182,7 @@ export async function createDummyContest({ stakePaise, name, mobile, kind = "ope
 
 export async function rotateDummyContests(status) {
   const running = status === CONTEST_STATES.RUNNING;
+  const maxStakePaise = running ? MAX_DEMO_STAKE_PAISE : MAX_OPEN_DEMO_STAKE_PAISE;
   const demos = await Contest.find({
     isDummy: true,
     status,
@@ -187,7 +190,7 @@ export async function rotateDummyContests(status) {
 
   let rotated = 0;
   for (const current of demos) {
-    const next = createRotatedDemoBattle(current);
+    const next = createRotatedDemoBattle(current, maxStakePaise);
     const result = await Contest.updateOne(
       { _id: current._id, isDummy: true, status, stake: current.stake },
       {

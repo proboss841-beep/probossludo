@@ -8,7 +8,7 @@ import { useToast } from "../components/Toast.jsx";
 import { Button, Card, Input, Money, PageHeading, Skeleton, Table } from "../components/ui.jsx";
 
 const KINDS = [
-  { value: "open", label: "Open Demo Battles", hint: "Shown in the player lobby as view only. Names and amounts rotate every 7 minutes." },
+  { value: "open", label: "Open Demo Battles", hint: "Names and amounts rotate every 7 minutes. Maximum amount ₹5,000." },
   { value: "running", label: "Running Demo Battles", hint: "The player lobby shows up to four at a time. Names and amounts rotate every 20 minutes." },
 ];
 
@@ -68,14 +68,16 @@ export default function DummyBattles() {
 
   function add() {
     if (!name.trim()) return toast.error("Enter a player name");
+    const maxRupees = kind === "open" ? 5000 : 49950;
+    const amountError = `Enter an amount from ₹50 to ₹${maxRupees.toLocaleString("en-IN")} in multiples of ₹50`;
     let stakePaise;
     try {
       stakePaise = rupeesToPaise(stake);
     } catch {
-      return toast.error("Enter an amount from ₹50 to ₹49,950 in multiples of ₹50");
+      return toast.error(amountError);
     }
-    if (stakePaise < 5000 || stakePaise > 4_995_000 || stakePaise % 5000 !== 0) {
-      return toast.error("Enter an amount from ₹50 to ₹49,950 in multiples of ₹50");
+    if (stakePaise < 5000 || stakePaise > maxRupees * 100 || stakePaise % 5000 !== 0) {
+      return toast.error(amountError);
     }
     create.mutate();
   }
