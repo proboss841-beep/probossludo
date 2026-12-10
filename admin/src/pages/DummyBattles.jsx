@@ -9,7 +9,7 @@ import { Button, Card, Input, Money, PageHeading, Skeleton, Table } from "../com
 
 const KINDS = [
   { value: "open", label: "Open Demo Battles", hint: "Names and amounts rotate every 7 minutes. Maximum amount ₹5,000." },
-  { value: "running", label: "Running Demo Battles", hint: "The player lobby shows up to four at a time. Names and amounts rotate every 20 minutes." },
+  { value: "running", label: "Running Demo Battles", hint: "Names and amounts rotate every 20 minutes." },
 ];
 
 /**
@@ -128,7 +128,7 @@ export default function DummyBattles() {
         <p className="mt-2 text-[11px] text-[#a56a83]">
           {kind === "open"
             ? "The player name and amount rotate every 7 minutes."
-            : "The newest four are eligible to appear in Running Battles."}
+            : "Players can find these matches in Running Battles."}
         </p>
       </Card>
 

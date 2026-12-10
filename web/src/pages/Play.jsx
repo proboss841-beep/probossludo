@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api.js";
 import { socket } from "../lib/socket.js";
 import { computePrize, formatPaise, rupeesToPaise } from "../lib/money.js";
@@ -14,7 +14,7 @@ const AMOUNT_STEP = 50;
 
 const ACTIVE_STATUSES = ["join_requested", "running", "room_submitted", "result_submitted", "cancel_requested"];
 const RUNNING_STATUSES = ["running", "room_submitted", "result_submitted", "cancel_requested"];
-const MAX_VISIBLE_RUNNING_DEMOS = 4;
+const RUNNING_PAGE_SIZE = 20;
 
 const creatorOf = (c) => c?.players?.find((p) => p.seat === 1) || null;
 const opponentOf = (c) => c?.players?.find((p) => p.seat === 2) || null;
@@ -41,9 +41,12 @@ export default function Play() {
     queryFn: () => api("/contests/mine"),
     refetchInterval: 15_000,
   });
-  const running = useQuery({
-    queryKey: ["contests", "running"],
-    queryFn: () => api("/contests/running?includeDemos=true"),
+  const running = useInfiniteQuery({
+    queryKey: ["contests", "running", "pages"],
+    queryFn: ({ pageParam }) =>
+      api(`/contests/running?includeDemos=true&page=${pageParam}&limit=${RUNNING_PAGE_SIZE}`),
+    initialPageParam: 1,
+    getNextPageParam: ({ page, limit, total }) => page * limit < total ? page + 1 : undefined,
     refetchInterval: 15_000,
   });
   const wallet = useQuery({
@@ -125,7 +128,9 @@ export default function Play() {
   }, [openBattles, myBattles]);
 
   const runningBattles = useMemo(() => {
-    const battles = (running.data?.items || []).filter((c) => RUNNING_STATUSES.includes(c.status));
+    const items = running.data?.pages.flatMap((page) => page.items) || [];
+    const battles = [...new Map(items.map((battle) => [battle.id, battle])).values()]
+      .filter((battle) => RUNNING_STATUSES.includes(battle.status));
     const realBattles = battles.filter((battle) => !battle.isDummy);
     realBattles.sort((a, b) => {
       const aMine = isMine(a) ? 0 : 1;
@@ -133,7 +138,7 @@ export default function Play() {
       if (aMine !== bMine) return aMine - bMine;
       return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
     });
-    const demos = battles.filter((battle) => battle.isDummy).slice(0, MAX_VISIBLE_RUNNING_DEMOS);
+    const demos = battles.filter((battle) => battle.isDummy);
     return [...realBattles, ...demos];
   }, [running.data]);
 
@@ -464,12 +469,16 @@ export default function Play() {
           <h2 className="text-lg font-black tracking-wider uppercase text-transparent bg-clip-text bg-gradient-to-r from-[#55baff] to-[#f41468] drop-shadow-[0_0_12px_rgba(85,186,255,0.4)]">
             Running Battles
           </h2>
-          {runningBattles.some((battle) => !battle.isDummy) && (
-            <span className="text-xs font-bold text-white flex items-center gap-1">⚔️ live</span>
+          {runningBattles.length > 0 && (
+            <span className="text-xs font-bold text-white flex items-center gap-1">⚔️ running</span>
           )}
         </div>
         <div className="mt-2 flex flex-col gap-3">
-          {!loading && runningBattles.length === 0 && <Empty title="No Running Battles" />}
+          {running.isLoading && <Skeleton className="h-24 w-full" />}
+          {running.isError && runningBattles.length === 0 && (
+            <Button type="button" onClick={() => running.refetch()}>Retry Running Battles</Button>
+          )}
+          {running.isSuccess && runningBattles.length === 0 && <Empty title="No Running Battles" />}
 
           {runningBattles.map((c) => (
             <MatchCard
@@ -481,6 +490,11 @@ export default function Play() {
               } : undefined}
             />
           ))}
+          {running.hasNextPage && (
+            <Button type="button" disabled={running.isFetching} onClick={() => running.fetchNextPage()}>
+              {running.isFetchingNextPage ? "Loading…" : "Show more running matches"}
+            </Button>
+          )}
         </div>
       </div>
 
@@ -575,12 +589,10 @@ function RunningBattleCard({ battle, playerNames, onClick, statusLabel, pending 
           <span className="max-w-[25vw] truncate text-xs font-black text-white sm:max-w-32">{opponentName}</span>
         </div>
 
-        {!battle.isDummy && (
-          <div className="flex shrink-0 items-center gap-1 rounded-full bg-rose-600/80 px-2 py-0.5 shadow-[0_0_8px_rgba(244,20,104,0.6)] animate-pulse">
-            <span className="h-1.5 w-1.5 rounded-full bg-white"></span>
-            <span className="text-[9px] font-black tracking-wider text-white">LIVE</span>
-          </div>
-        )}
+        <div className="flex shrink-0 items-center gap-1 rounded-full bg-rose-600/80 px-2 py-0.5 shadow-[0_0_8px_rgba(244,20,104,.6)] motion-safe:animate-pulse">
+          <span className="h-1.5 w-1.5 rounded-full bg-white" />
+          <span className="text-[9px] font-black tracking-wider text-white">{battle.isDummy ? "RUNNING" : "LIVE"}</span>
+        </div>
       </div>
 
       <div className="mt-2 grid grid-cols-[minmax(0,1fr)_3rem_minmax(0,1fr)] items-center gap-2 px-1 sm:px-2">
